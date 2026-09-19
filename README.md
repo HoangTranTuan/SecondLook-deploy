@@ -95,11 +95,12 @@ uvicorn src.main:app --reload
 
 ## Team
 
-| Member | Role | Student ID |
-|--------|------|-----------|
-| [Name] | [Role] | [ID] |
-| [Name] | [Role] | [ID] |
-| [Name] | [Role] | [ID] |
+| Member | Role | Responsibilities | Student ID |
+|--------|------|------------------|------------|
+| Trần Tuấn Hoàng | Nhóm trưởng | Phân công công việc, đưa ra ý tưởng cho đề tài | [ID] |
+| Nguyễn Văn Đại | Thành viên | Làm Wireframe, UI Flow | [ID] |
+| Nguyễn Văn Hường | Thành viên | Làm 1-page brief | [ID] |
+| Lê Chí Hùng | Thành viên | Làm PRD | [ID] |
 
 ## License
 
