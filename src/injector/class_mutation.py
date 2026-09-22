@@ -29,6 +29,7 @@ def inject_class_mutation(
     class_confusion: dict | None = None,
     rng: random.Random | None = None,
     error_id: str | None = None,
+    class_ids: dict[str, int] | None = None,
 ) -> tuple:
     """Đổi class của một hộp sang class dễ nhầm hợp lệ trong taxonomy.
 
@@ -59,8 +60,11 @@ def inject_class_mutation(
     original = copy.deepcopy(modified_boxes[index])
     mutated = copy.deepcopy(original)
     mutated["class"] = rng.choice(candidates)
-    if "class_id" in mutated and str(mutated["class"]).isdigit():
-        mutated["class_id"] = int(mutated["class"])
+    if "class_id" in mutated:
+        if class_ids and mutated["class"] in class_ids:
+            mutated["class_id"] = class_ids[mutated["class"]]
+        elif str(mutated["class"]).isdigit():
+            mutated["class_id"] = int(mutated["class"])
     modified_boxes[index] = mutated
 
     error_log = {
