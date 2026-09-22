@@ -68,6 +68,14 @@ class TestSpuriousBox:
         assert log["injected_box"]["class"] in KITTI_CLASSES
         assert log["index"] == 0
 
+    def test_custom_classes_override_taxonomy(self):
+        """Label Roboflow chỉ có id "0".."6": truyền taxonomy vào thì không được sinh tên KITTI."""
+        numeric = [{"class": "3", "bbox": [10, 10, 50, 50]}]
+        _, log = inject_spurious_box(numeric, IMAGE_SHAPE, rng=random.Random(0), classes=["0", "3", "5"])
+        assert log["injected_box"]["class"] == "3"  # ưu tiên class có trong frame
+        _, log = inject_spurious_box([], IMAGE_SHAPE, rng=random.Random(0), classes=["0", "3", "5"])
+        assert log["injected_box"]["class"] in {"0", "3", "5"}
+
     def test_custom_error_id(self, boxes):
         _, log = inject_spurious_box(boxes, IMAGE_SHAPE, rng=random.Random(0), error_id="ERR_007")
         assert log["injected_error_id"] == "ERR_007"

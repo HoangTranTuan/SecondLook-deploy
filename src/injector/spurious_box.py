@@ -21,6 +21,7 @@ def inject_spurious_box(
     image_shape: tuple,
     rng: random.Random | None = None,
     error_id: str | None = None,
+    classes: list | None = None,
 ) -> tuple:
     """Thêm 1 hộp rác ngẫu nhiên vào ``original_boxes``.
 
@@ -30,6 +31,8 @@ def inject_spurious_box(
       - rng: ``random.Random`` đã seed (Hưởng truyền từ config để tái lập).
              Nếu None thì dùng module ``random`` toàn cục.
       - error_id: mã lỗi do main_injector cấp; None thì tự sinh.
+      - classes: taxonomy dùng để chọn class hộp rác; None thì dùng ``KITTI_CLASSES``.
+                 Label Roboflow chỉ có id "0".."6" nên main_injector truyền vào từ config.
 
     OUTPUT:
       - modified_boxes: danh sách được cộng thêm 1 hộp rác ngẫu nhiên (cuối list)
@@ -50,8 +53,9 @@ def inject_spurious_box(
     y2 = rng.randint(y1 + MIN_BOX_SIZE, min(height - 1, y1 + max_h))
 
     # Ưu tiên class có sẵn trong frame; frame trống thì lấy toàn bộ taxonomy.
-    present = sorted({b["class"] for b in original_boxes if b.get("class") in KITTI_CLASSES})
-    cls = rng.choice(present or KITTI_CLASSES)
+    taxonomy = list(classes) if classes else KITTI_CLASSES
+    present = sorted({b["class"] for b in original_boxes if b.get("class") in taxonomy})
+    cls = rng.choice(present or taxonomy)
 
     spurious = {"class": cls, "bbox": [x1, y1, x2, y2]}
     modified_boxes = copy.deepcopy(original_boxes)

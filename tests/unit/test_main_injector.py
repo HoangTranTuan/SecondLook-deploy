@@ -12,7 +12,7 @@ IMAGE_SHAPE = (375, 1242)
 
 def _cfg(tmp_path):
     return {
-        "dataset": {"image_shape": list(IMAGE_SHAPE), "raw_dir": str(tmp_path / "no_kitti")},
+        "dataset": {"image_shape": list(IMAGE_SHAPE), "clean_split_dir": str(tmp_path / "no_split"), "split": "train"},
         "injector_settings": {
             "global_seed": 42,
             "noise_levels": {"light": 5, "medium": 15, "heavy": 30},
@@ -42,26 +42,34 @@ def test_make_demo_frame_boxes_inside_image():
         assert 0 <= x1 < x2 < img.width and 0 <= y1 < y2 < img.height
 
 
-def test_parse_kitti_label_skips_dontcare(tmp_path):
-    label = tmp_path / "000000.txt"
-    label.write_text(
-        "Car 0.00 0 1.5 100.5 150.2 200.7 250.9 1 1 1 1 1 1 0\n"
-        "DontCare -1 -1 -10 0 0 10 10 -1 -1 -1 -1000 -1000 -1000 -10\n"
-    )
-    assert mi.parse_kitti_label(label) == [{"class": "Car", "bbox": [100, 150, 201, 251]}]
+def test_yolo_to_boxes_converts_to_pixels_and_maps_class():
+    objs = [{"object_id": "obj_0", "class_id": 3, "bbox_yolo": [0.5, 0.5, 0.2, 0.4]}]
+    assert mi.yolo_to_boxes(objs, (100, 50), {}) == [
+        {"class": "3", "bbox": [40, 15, 60, 35], "object_id": "obj_0", "class_id": 3}
+    ]
+    assert mi.yolo_to_boxes(objs, (100, 50), {3: "Car"})[0]["class"] == "Car"
+    # hộp tràn mép được kẹp vào trong ảnh
+    edge = [{"object_id": "obj_0", "class_id": 0, "bbox_yolo": [0.0, 1.0, 0.5, 0.5]}]
+    assert mi.yolo_to_boxes(edge, (100, 50), {})[0]["bbox"] == [0, 38, 25, 49]
 
 
-def test_load_kitti_frames(tmp_path):
-    raw = tmp_path / "raw_kitti"
-    (raw / "image_2").mkdir(parents=True)
-    (raw / "label_2").mkdir()
-    Image.new("RGB", (100, 50)).save(raw / "image_2" / "000000.png")
-    (raw / "label_2" / "000000.txt").write_text("Car 0 0 0 1 2 30 40 0 0 0 0 0 0 0\n")
-    Image.new("RGB", (100, 50)).save(raw / "image_2" / "000001.png")  # không có label -> bỏ qua
-    frames = mi.load_kitti_frames(raw, limit=10)
-    assert [f[0] for f in frames] == ["000000"]
-    assert frames[0][2] == [{"class": "Car", "bbox": [1, 2, 30, 40]}]
-    assert mi.load_kitti_frames(tmp_path / "missing", limit=10) == []
+def test_load_split_frames(tmp_path):
+    """Đọc đúng layout của data_splitter: <split>/images/*.jpg + <split>/labels/*.txt (YOLO)."""
+    split = tmp_path / "kitti_clean_split" / "train"
+    (split / "images").mkdir(parents=True)
+    (split / "labels").mkdir()
+    Image.new("RGB", (100, 50)).save(split / "images" / "000015_png.rf.abc.jpg")
+    (split / "labels" / "000015_png.rf.abc.txt").write_text("2 0.5 0.5 0.2 0.4\n\n")
+    Image.new("RGB", (100, 50)).save(split / "images" / "000016_png.rf.def.jpg")  # không có label -> bỏ qua
+    frames = mi.load_split_frames(split, limit=10)
+    assert [f[0] for f in frames] == ["000015"]
+    assert frames[0][2] == [{"class": "2", "bbox": [40, 15, 60, 35], "object_id": "obj_0", "class_id": 2}]
+    assert mi.load_split_frames(tmp_path / "missing", limit=10) == []
+
+
+def test_class_taxonomy_from_config():
+    assert mi.class_taxonomy({"dataset": {"class_names": {}}}) is None
+    assert mi.class_taxonomy({"dataset": {"class_names": {0: "Car", 1: "Van"}}}) == ["Car", "Van"]
 
 
 def test_run_writes_images_and_json_reproducibly(tmp_path):

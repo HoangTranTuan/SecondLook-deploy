@@ -2,9 +2,13 @@
 
 Cách chạy (từ thư mục gốc repo):
 
-    python -m src.injector.main_injector                 # dùng KITTI nếu có, không thì frame demo
+    python -m src.injector.main_injector                 # dùng data/kitti_clean_split nếu có, không thì frame demo
     python -m src.injector.main_injector --num-frames 5  # giới hạn số frame
+    python -m src.injector.main_injector --split val     # đổi split (mặc định lấy từ config)
     python -m src.injector.main_injector --demo          # ép dùng frame demo tự sinh
+
+Dữ liệu thật đọc từ output của ``src.data_harness.data_splitter`` (Roboflow export,
+label YOLO) qua ``src.data_harness.label_loader`` - xem docs/datasets/DATA_SETUP.md.
 
 Đầu ra:
   - images/<scenario>/<frame_id>.png   : ảnh gốc (trên) và ảnh sau khi chèn lỗi (dưới)
@@ -25,6 +29,7 @@ from pathlib import Path
 import yaml
 from PIL import Image, ImageDraw
 
+from src.data_harness.label_loader import load_yolo_label
 from src.injector.missing_box import inject_missing_box
 from src.injector.spurious_box import inject_spurious_box
 
@@ -59,29 +64,48 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
 # ------------------------------------------------------------------ frames
 
 
-def parse_kitti_label(label_path: Path) -> list:
-    """Đọc file label_2/*.txt của KITTI -> [{'class', 'bbox'}], bỏ DontCare."""
+def extract_image_id(path: Path) -> str:
+    """``000015_png.rf.abc.jpg`` -> ``000015`` (cùng quy ước với data_splitter/label_loader)."""
+    return path.name.split("_", 1)[0]
+
+
+def yolo_to_boxes(objects: list, image_size: tuple, class_names: dict) -> list:
+    """Đổi object của ``label_loader`` (bbox YOLO chuẩn hoá) -> ``{'class', 'bbox'}`` pixel.
+
+    Giữ thêm ``object_id`` / ``class_id`` để Reconciler đối chiếu ngược về nhãn gốc.
+    ``class_names`` rỗng thì class là id dạng chuỗi (Roboflow export chỉ có "0".."6").
+    """
+    w, h = image_size
     boxes = []
-    for line in label_path.read_text().splitlines():
-        parts = line.split()
-        if len(parts) < 8 or parts[0] == "DontCare":
-            continue
-        x1, y1, x2, y2 = (int(round(float(v))) for v in parts[4:8])
-        boxes.append({"class": parts[0], "bbox": [x1, y1, x2, y2]})
+    for obj in objects:
+        xc, yc, bw, bh = obj["bbox_yolo"]
+        x1 = int(round((xc - bw / 2) * w))
+        y1 = int(round((yc - bh / 2) * h))
+        x2 = int(round((xc + bw / 2) * w))
+        y2 = int(round((yc + bh / 2) * h))
+        bbox = [max(0, x1), max(0, y1), min(w - 1, x2), min(h - 1, y2)]
+        cid = obj["class_id"]
+        boxes.append(
+            {"class": str(class_names.get(cid, cid)), "bbox": bbox, "object_id": obj["object_id"], "class_id": cid}
+        )
     return boxes
 
 
-def load_kitti_frames(raw_dir: Path, limit: int) -> list:
-    """Trả về [(frame_id, PIL.Image, boxes)] từ data/raw_kitti/{image_2,label_2}."""
-    image_dir, label_dir = raw_dir / "image_2", raw_dir / "label_2"
+def load_split_frames(split_dir: Path, limit: int, class_names: dict | None = None) -> list:
+    """Trả về [(frame_id, PIL.Image, boxes)] từ ``<split_dir>/{images,labels}`` (clean split của Hưởng)."""
+    image_dir, label_dir = split_dir / "images", split_dir / "labels"
     if not image_dir.is_dir() or not label_dir.is_dir():
         return []
+    class_names = class_names or {}
     frames = []
-    for img_path in sorted(image_dir.glob("*.png"))[:limit]:
+    for img_path in sorted(p for p in image_dir.iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})[:limit]:
         label_path = label_dir / f"{img_path.stem}.txt"
         if not label_path.exists():
             continue
-        frames.append((img_path.stem, Image.open(img_path).convert("RGB"), parse_kitti_label(label_path)))
+        img = Image.open(img_path).convert("RGB")
+        frames.append(
+            (extract_image_id(img_path), img, yolo_to_boxes(load_yolo_label(label_path), img.size, class_names))
+        )
     return frames
 
 
@@ -142,14 +166,23 @@ def render_comparison(img: Image.Image, original: list, modified: list, title: s
 # ------------------------------------------------------------------ scenarios
 
 
+def class_taxonomy(cfg: dict) -> list | None:
+    """Danh sách class hợp lệ cho hộp rác: tên trong ``class_names`` nếu có, không thì để kịch bản tự chọn."""
+    names = cfg.get("dataset", {}).get("class_names") or {}
+    return sorted(str(v) for v in names.values()) or None
+
+
 def build_scenarios(cfg: dict) -> dict[str, Callable]:
     """Map tên kịch bản -> hàm (boxes, shape, rng, error_id) -> (modified, error_log).
 
     ``shape`` là (height, width) của frame thật (KITTI có nhiều cỡ ảnh), kịch bản
     nào không cần thì bỏ qua.
     """
+    classes = class_taxonomy(cfg)
     scenarios: dict[str, Callable] = {
-        "spurious_box": lambda boxes, shape, rng, eid: inject_spurious_box(boxes, shape, rng=rng, error_id=eid),
+        "spurious_box": lambda boxes, shape, rng, eid: inject_spurious_box(
+            boxes, shape, rng=rng, error_id=eid, classes=classes
+        ),
         "missing_box": lambda boxes, shape, rng, eid: inject_missing_box(boxes, rng=rng, error_id=eid),
     }
 
@@ -210,16 +243,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Label Guardian - chạy các kịch bản chèn lỗi")
     parser.add_argument("--config", type=Path, default=CONFIG_PATH)
     parser.add_argument("--num-frames", type=int, default=5)
-    parser.add_argument("--demo", action="store_true", help="Ép dùng frame demo tự sinh thay vì KITTI")
+    parser.add_argument("--split", default=None, help="train|val, mặc định lấy dataset.split trong config")
+    parser.add_argument("--demo", action="store_true", help="Ép dùng frame demo tự sinh thay vì clean split")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
     ds, settings = cfg["dataset"], cfg["injector_settings"]
     image_shape = tuple(ds["image_shape"])
+    split_dir = ROOT / ds.get("clean_split_dir", "data/kitti_clean_split") / (args.split or ds.get("split", "train"))
 
-    frames = [] if args.demo else load_kitti_frames(ROOT / ds.get("raw_dir", "data/raw_kitti"), args.num_frames)
-    if not frames:
-        print(f"[info] Không tìm thấy KITTI trong {ds.get('raw_dir')} -> dùng {args.num_frames} frame demo")
+    frames = [] if args.demo else load_split_frames(split_dir, args.num_frames, ds.get("class_names"))
+    if frames:
+        print(f"[info] Đọc {len(frames)} frame từ {split_dir}")
+    else:
+        print(
+            f"[info] Không tìm thấy clean split trong {split_dir} (xem docs/datasets/DATA_SETUP.md) -> dùng {args.num_frames} frame demo"
+        )
         demo_rng = random.Random(settings["global_seed"])
         frames = [make_demo_frame(f"demo_{i:06d}", image_shape, demo_rng) for i in range(args.num_frames)]
 

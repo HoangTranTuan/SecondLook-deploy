@@ -2,10 +2,15 @@
 # Đóng băng môi trường để đảm bảo tính tái lập (reproducibility).
 dataset:
   name: "KITTI_2D"
-  split_method: "sequence"
-  validation_sequence: ["0011", "0012"]
-  raw_dir: "data/raw_kitti"          # chứa image_2/*.png và label_2/*.txt
-  image_shape: [375, 1242]           # (height, width) mặc định của KITTI
+  # Dữ liệu chuẩn là output của `python -m src.data_harness.data_splitter`
+  # (xem docs/datasets/DATA_SETUP.md): Roboflow export gom lại rồi chia theo ImageSets.
+  # Không dùng raw_kitti trực tiếp, không tự chia theo sequence.
+  clean_split_dir: "data/kitti_clean_split"   # <split>/images/*.jpg + <split>/labels/*.txt (YOLO)
+  split: "train"                              # injector chèn lỗi trên tập train; val giữ sạch để đánh giá
+  image_shape: [375, 1242]                    # (height, width) chỉ dùng cho frame demo
+  # Roboflow export chỉ có class id 0..6 (data.yaml names: "0".."6"); tên thật chờ Hưởng
+  # xác nhận. Để trống thì injector dùng id dưới dạng chuỗi ("0", "1", ...).
+  class_names: {}   # ví dụ: {0: "Car", 1: "Pedestrian", 2: "Van", ...}
 
 injector_settings:
   global_seed: 42
