@@ -142,11 +142,15 @@ def render_comparison(img: Image.Image, original: list, modified: list, title: s
 # ------------------------------------------------------------------ scenarios
 
 
-def build_scenarios(cfg: dict, image_shape: tuple) -> dict[str, Callable]:
-    """Map tên kịch bản -> hàm (boxes, rng, error_id) -> (modified, error_log)."""
+def build_scenarios(cfg: dict) -> dict[str, Callable]:
+    """Map tên kịch bản -> hàm (boxes, shape, rng, error_id) -> (modified, error_log).
+
+    ``shape`` là (height, width) của frame thật (KITTI có nhiều cỡ ảnh), kịch bản
+    nào không cần thì bỏ qua.
+    """
     scenarios: dict[str, Callable] = {
-        "spurious_box": lambda boxes, rng, eid: inject_spurious_box(boxes, image_shape, rng=rng, error_id=eid),
-        "missing_box": lambda boxes, rng, eid: inject_missing_box(boxes, rng=rng, error_id=eid),
+        "spurious_box": lambda boxes, shape, rng, eid: inject_spurious_box(boxes, shape, rng=rng, error_id=eid),
+        "missing_box": lambda boxes, shape, rng, eid: inject_missing_box(boxes, rng=rng, error_id=eid),
     }
 
     settings = cfg["injector_settings"]
@@ -157,13 +161,13 @@ def build_scenarios(cfg: dict, image_shape: tuple) -> dict[str, Callable]:
     try:
         from src.injector.box_perturbation import inject_box_perturbation
 
-        scenarios["box_perturbation"] = lambda boxes, rng, eid: inject_box_perturbation(boxes, noise)
+        scenarios["box_perturbation"] = lambda boxes, shape, rng, eid: inject_box_perturbation(boxes, noise)
     except ImportError:
         print("[warn] src/injector/box_perturbation.py chưa có -> bỏ qua kịch bản box_perturbation")
     try:
         from src.injector.class_mutation import inject_class_mutation
 
-        scenarios["class_mutation"] = lambda boxes, rng, eid: inject_class_mutation(boxes, confusion)
+        scenarios["class_mutation"] = lambda boxes, shape, rng, eid: inject_class_mutation(boxes, confusion)
     except ImportError:
         print("[warn] src/injector/class_mutation.py chưa có -> bỏ qua kịch bản class_mutation")
     return scenarios
@@ -176,22 +180,18 @@ def run(cfg: dict, frames: list, images_dir: Path, output_dir: Path) -> dict:
     """Chạy mọi kịch bản trên mọi frame. Trả về {scenario: [error_log...]}."""
     settings = cfg["injector_settings"]
     seed = settings["global_seed"]
-    image_shape = tuple(cfg["dataset"]["image_shape"])
     versions = cfg.get("model_versions", {})
 
     ground_truth: dict = {}
-    for name, fn in build_scenarios(cfg, image_shape).items():
+    for name, fn in build_scenarios(cfg).items():
         rng = random.Random(seed)  # mỗi kịch bản 1 rng riêng, cùng seed -> tái lập
         (images_dir / name).mkdir(parents=True, exist_ok=True)
         logs = []
         for i, (frame_id, img, boxes) in enumerate(frames):
             if not boxes and name != "spurious_box":
                 continue  # frame trống thì chỉ chèn được hộp rác
-            fshape = (img.height, img.width)
-            if fshape != image_shape and name == "spurious_box":
-                modified, log = inject_spurious_box(boxes, fshape, rng=rng, error_id=f"ERR_{name.upper()}_{i:04d}")
-            else:
-                modified, log = fn(copy.deepcopy(boxes), rng, f"ERR_{name.upper()}_{i:04d}")
+            fshape = (img.height, img.width)  # dùng cỡ ảnh thật, không tin config
+            modified, log = fn(copy.deepcopy(boxes), fshape, rng, f"ERR_{name.upper()}_{i:04d}")
 
             log = {"frame_id": frame_id, "versions": versions, **log}
             logs.append(log)
