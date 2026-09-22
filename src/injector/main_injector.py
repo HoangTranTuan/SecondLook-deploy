@@ -194,13 +194,17 @@ def build_scenarios(cfg: dict) -> dict[str, Callable]:
     try:
         from src.injector.box_perturbation import inject_box_perturbation
 
-        scenarios["box_perturbation"] = lambda boxes, shape, rng, eid: inject_box_perturbation(boxes, noise)
+        scenarios["box_perturbation"] = lambda boxes, shape, rng, eid: inject_box_perturbation(
+            boxes, noise, image_shape=shape, rng=rng, error_id=eid
+        )
     except ImportError:
         print("[warn] src/injector/box_perturbation.py chưa có -> bỏ qua kịch bản box_perturbation")
     try:
         from src.injector.class_mutation import inject_class_mutation
 
-        scenarios["class_mutation"] = lambda boxes, shape, rng, eid: inject_class_mutation(boxes, confusion)
+        scenarios["class_mutation"] = lambda boxes, shape, rng, eid: inject_class_mutation(
+            boxes, confusion, rng=rng, error_id=eid
+        )
     except ImportError:
         print("[warn] src/injector/class_mutation.py chưa có -> bỏ qua kịch bản class_mutation")
     return scenarios
