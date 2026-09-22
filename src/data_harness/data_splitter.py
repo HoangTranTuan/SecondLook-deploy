@@ -1,7 +1,6 @@
-from pathlib import Path
-from collections import Counter
 import shutil
-
+from collections import Counter
+from pathlib import Path
 
 ALL_IMAGES_DIR = Path("data/all_images")
 ALL_LABELS_DIR = Path("data/all_labels")
@@ -23,7 +22,7 @@ def extract_original_id(file_path: Path) -> str:
 
 
 def load_ids(txt_path: Path) -> set[str]:
-    with open(txt_path, "r", encoding="utf-8") as f:
+    with open(txt_path, encoding="utf-8") as f:
         return {
             line.strip()
             for line in f
