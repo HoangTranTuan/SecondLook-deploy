@@ -1,0 +1,32 @@
+# configs/config.yaml
+# Đóng băng môi trường để đảm bảo tính tái lập (reproducibility).
+dataset:
+  name: "KITTI_2D"
+  split_method: "sequence"
+  validation_sequence: ["0011", "0012"]
+  raw_dir: "data/raw_kitti"          # chứa image_2/*.png và label_2/*.txt
+  image_shape: [375, 1242]           # (height, width) mặc định của KITTI
+
+injector_settings:
+  global_seed: 42
+  injection_ratio: 0.15
+  noise_levels:
+    light: 5
+    medium: 15
+    heavy: 30
+  # Dùng cho kịch bản class_mutation (Đại)
+  class_confusion:
+    Car: ["Van", "Truck"]
+    Van: ["Car", "Truck"]
+    Truck: ["Van", "Car"]
+    Pedestrian: ["Person_sitting", "Cyclist"]
+    Person_sitting: ["Pedestrian"]
+    Cyclist: ["Pedestrian"]
+    Tram: ["Truck"]
+    Misc: ["Car"]
+  output_dir: "data/error_injected"
+  images_dir: "images"
+
+model_versions:
+  reference_detector: "yolov8m_kitti_v1"
+  injector: "injector_v0.1"

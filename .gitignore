@@ -29,6 +29,7 @@ env/
 Thumbs.db
 
 # Data (never commit large data)
+images/
 data/
 *.db
 *.sqlite3
