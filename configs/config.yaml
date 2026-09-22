@@ -1,25 +1,23 @@
 # configs/config.yaml
-# Đóng băng môi trường để đảm bảo tính tái lập (reproducibility).
+# Đóng băng các tham số ảnh hưởng tới pipeline để đảm bảo tính tái lập.
 dataset:
   name: "KITTI_2D"
   # Dữ liệu chuẩn là output của `python -m src.data_harness.data_splitter`
   # (xem docs/datasets/DATA_SETUP.md): Roboflow export gom lại rồi chia theo ImageSets.
-  # Không dùng raw_kitti trực tiếp, không tự chia theo sequence.
-  clean_split_dir: "data/kitti_clean_split"   # <split>/images/*.jpg + <split>/labels/*.txt (YOLO)
-  split: "train"                              # injector chèn lỗi trên tập train; val giữ sạch để đánh giá
-  image_shape: [375, 1242]                    # (height, width) chỉ dùng cho frame demo
-  # Roboflow export chỉ có class id 0..6 (data.yaml names: "0".."6"); tên thật chờ Hưởng
-  # xác nhận. Để trống thì injector dùng id dưới dạng chuỗi ("0", "1", ...).
-  class_names: {}   # ví dụ: {0: "Car", 1: "Pedestrian", 2: "Van", ...}
+  clean_split_dir: "data/kitti_clean_split"
+  split: "train" # injector chèn lỗi trên train; val giữ sạch để đánh giá
+  # Roboflow export hiện dùng class id. Để trống cho tới khi mapping tên class được xác nhận.
+  class_names: {}
 
 injector_settings:
   global_seed: 42
   injection_ratio: 0.15
+  noise_level: "medium"
   noise_levels:
     light: 5
     medium: 15
     heavy: 30
-  # Dùng cho kịch bản class_mutation (Đại)
+  # Override/ bổ sung taxonomy mặc định của class_mutation khi cần.
   class_confusion:
     Car: ["Van", "Truck"]
     Van: ["Car", "Truck"]
@@ -30,7 +28,6 @@ injector_settings:
     Tram: ["Truck"]
     Misc: ["Car"]
   output_dir: "data/error_injected"
-  images_dir: "images"
 
 model_versions:
   reference_detector: "yolov8m_kitti_v1"
