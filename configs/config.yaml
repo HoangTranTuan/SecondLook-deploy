@@ -14,9 +14,9 @@ injector_settings:
   injection_ratio: 0.15
   noise_level: "medium"
   noise_levels:
-    light: 5
-    medium: 15
-    heavy: 30
+    light: 15
+    medium: 20
+    heavy: 50
   # Override/ bổ sung taxonomy mặc định của class_mutation khi cần.
   class_confusion:
     Car: ["Van", "Truck"]
