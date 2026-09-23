@@ -100,6 +100,24 @@ def color_for_class(class_name: Any) -> str:
     return FALLBACK_CLASS_COLORS[digest[0] % len(FALLBACK_CLASS_COLORS)]
 
 
+def get_affected_index(record: dict[str, Any]) -> int | None:
+    """Return a valid affected index, or ``None`` for incomplete records."""
+    error_log = record.get("error_log")
+    if not isinstance(error_log, dict):
+        return None
+
+    raw_index = error_log.get("index")
+    if isinstance(raw_index, bool):
+        return None
+
+    try:
+        index = int(raw_index)
+    except (TypeError, ValueError):
+        return None
+
+    return index if index >= 0 else None
+
+
 def draw_boxes(
     image: Image.Image,
     boxes: list[dict[str, Any]],
@@ -160,7 +178,7 @@ def error_summary(record: dict[str, Any]) -> str:
 
 def render_comparison(image: Image.Image, record: dict[str, Any]) -> Image.Image:
     error_type = record["error_type"]
-    affected_index = int(record["error_log"]["index"])
+    affected_index = get_affected_index(record)
 
     original_affected = None if error_type == "spurious_box" else affected_index
     modified_affected = None if error_type == "missing_box" else affected_index
