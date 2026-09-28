@@ -138,6 +138,23 @@ def test_apply_injected_labels_rejects_other_split(injected, tmp_path):
         apply_injected_labels(_named(clean), ground_truth_path, CLASS_NAMES, "val")
 
 
+def test_apply_injected_labels_dedupes_colliding_object_ids(tmp_path):
+    # Mọi box trùng object_id (kể cả trùng với ID sinh ra) vẫn kết thúc và ra ID duy nhất.
+    boxes = [{"object_id": "obj_0", "class": "Car", "bbox": list(BOXES[0])} for _ in range(4)]
+    boxes.append({"object_id": "injected_1:obj_0", "class": "Van", "bbox": list(BOXES[1])})
+    ground_truth_path = tmp_path / "error_ground_truth.json"
+    ground_truth_path.write_text(
+        json.dumps({"split": "train", "errors": [{"frame_id": "000000", "modified_boxes": boxes}]}),
+        encoding="utf-8",
+    )
+    dataset = _named(_clean_dataset(size=1))
+
+    apply_injected_labels(dataset, ground_truth_path, CLASS_NAMES, "train")
+
+    ids = [obj["object_id"] for obj in dataset["000000"]["objects"]]
+    assert len(ids) == len(set(ids)) == len(boxes)
+
+
 def test_apply_injected_labels_requires_ground_truth_file(tmp_path):
     with pytest.raises(FileNotFoundError):
         apply_injected_labels({}, tmp_path / "missing.json", CLASS_NAMES, "train")
