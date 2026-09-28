@@ -7,6 +7,11 @@ python-dotenv>=1.0.0
 pyyaml>=6.0.0
 pillow>=10.0.0
 
+# QA Engine (YOLO reference + association)
+numpy>=1.26.0
+scipy>=1.11.0
+ultralytics>=8.3.0
+
 # AI / LangChain
 langchain>=0.3.0
 langchain-openai>=0.3.0
