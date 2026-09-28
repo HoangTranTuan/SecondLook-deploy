@@ -1,0 +1,79 @@
+[
+  {
+    "sequence_id": null,
+    "frame_id": "000007",
+    "object_id": "obj_0",
+    "original_box": [600, 170, 680, 230],
+    "original_class": "Car",
+    "reference_box": [602, 171, 681, 231],
+    "reference_class": "Car",
+    "is_matched": true,
+    "details": {"reference_confidence": 0.93, "iou": 0.94}
+  },
+  {
+    "sequence_id": null,
+    "frame_id": "000007",
+    "object_id": "obj_1",
+    "original_box": [120, 115, 220, 215],
+    "original_class": "Car",
+    "reference_box": [100, 100, 200, 200],
+    "reference_class": "Car",
+    "is_matched": true,
+    "details": {"reference_confidence": 0.88, "iou": 0.52}
+  },
+  {
+    "sequence_id": null,
+    "frame_id": "000014",
+    "object_id": "obj_2",
+    "original_box": [300, 150, 420, 260],
+    "original_class": "Truck",
+    "reference_box": [301, 150, 421, 259],
+    "reference_class": "Car",
+    "is_matched": true,
+    "details": {"reference_confidence": 0.9, "iou": 0.97}
+  },
+  {
+    "sequence_id": null,
+    "frame_id": "000026",
+    "object_id": "spurious_3",
+    "original_box": [50, 60, 110, 140],
+    "original_class": "Pedestrian",
+    "reference_box": null,
+    "reference_class": null,
+    "is_matched": false,
+    "details": {}
+  },
+  {
+    "sequence_id": null,
+    "frame_id": "000029",
+    "object_id": "reference_only:ref_0",
+    "original_box": null,
+    "original_class": null,
+    "reference_box": [700, 180, 790, 250],
+    "reference_class": "Car",
+    "is_matched": false,
+    "details": {"reference_confidence": 0.85}
+  },
+  {
+    "sequence_id": null,
+    "frame_id": "000051",
+    "object_id": "obj_0",
+    "original_box": [400, 170, 470, 220],
+    "original_class": "Van",
+    "reference_box": [403, 172, 472, 222],
+    "reference_class": "Van",
+    "is_matched": true,
+    "details": {"reference_confidence": 0.8, "iou": 0.86}
+  },
+  {
+    "sequence_id": null,
+    "frame_id": "000051",
+    "object_id": "reference_only:ref_1",
+    "original_box": null,
+    "original_class": null,
+    "reference_box": [10, 200, 40, 260],
+    "reference_class": "Pedestrian",
+    "is_matched": false,
+    "details": {"reference_confidence": 0.3}
+  }
+]

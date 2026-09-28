@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from pathlib import Path
 
@@ -11,6 +12,10 @@ import yaml
 from src.core.config import DEFAULT_CONFIG_PATH, load_config
 from src.data_harness.label_loader import load_split_data
 from src.qa_engine.association import associate_objects
+
+DEFAULT_ERROR_GROUND_TRUTH_PATH = Path(
+    "data/error_injected/error_ground_truth.json"
+)
 
 
 def load_class_names(
@@ -117,6 +122,92 @@ class YOLOReferenceRunner:
         ]
 
 
+def _injected_class_id(obj: dict, name_to_id: dict[str, int]) -> int:
+    """class là nguồn sự thật sau class_mutation; class_id chỉ là dự phòng."""
+    class_name = str(obj.get("class", ""))
+
+    if class_name in name_to_id:
+        return name_to_id[class_name]
+
+    if class_name.isdigit():
+        return int(class_name)
+
+    if "class_id" in obj:
+        return int(obj["class_id"])
+
+    raise ValueError(f"Không xác định được class của box chèn lỗi: {obj}")
+
+
+def apply_injected_labels(
+    dataset: dict[str, dict],
+    ground_truth_path: Path,
+    class_names: dict[int, str],
+    split: str,
+) -> int:
+    """
+    Thay nhãn sạch của các frame bị chèn lỗi bằng modified_boxes.
+
+    Chỉ thay nhãn; không ghi thông tin lỗi vào matched_objects để luồng
+    chấm điểm không nhìn thấy Error Ground Truth.
+    """
+    if not ground_truth_path.is_file():
+        raise FileNotFoundError(
+            f"Không tìm thấy Error Ground Truth: {ground_truth_path}. "
+            "Chạy `python -m src.injector.main_injector` hoặc dùng --clean-labels."
+        )
+
+    with ground_truth_path.open(encoding="utf-8") as file:
+        payload = json.load(file)
+
+    if payload.get("split") != split:
+        raise ValueError(
+            f"Error Ground Truth thuộc split {payload.get('split')!r}, "
+            f"nhưng đang chạy split {split!r}."
+        )
+
+    name_to_id = {name: class_id for class_id, name in class_names.items()}
+    injected_frames: set[str] = set()
+
+    for record in payload["errors"]:
+        frame_id = str(record["frame_id"])
+
+        if frame_id not in dataset:
+            raise ValueError(f"Frame {frame_id} không có trong dataset.")
+
+        if frame_id in injected_frames:
+            raise ValueError(f"Frame {frame_id} bị chèn lỗi nhiều lần.")
+
+        injected_frames.add(frame_id)
+
+        objects = []
+        used_ids: set[str] = set()
+
+        for index, box in enumerate(record["modified_boxes"]):
+            obj = copy.deepcopy(box)
+
+            # Box rác (spurious) không có object_id gốc.
+            object_id = str(
+                obj.get("object_id")
+                or record.get("object_id")
+                or f"injected_{index}"
+            )
+            while object_id in used_ids:
+                object_id = f"injected_{index}:{object_id}"
+            used_ids.add(object_id)
+
+            obj["object_id"] = object_id
+            obj["class_id"] = _injected_class_id(obj, name_to_id)
+            obj["class"] = class_names.get(
+                obj["class_id"],
+                str(obj["class_id"]),
+            )
+            objects.append(obj)
+
+        dataset[frame_id]["objects"] = objects
+
+    return len(injected_frames)
+
+
 def run_pipeline(args: argparse.Namespace) -> Path:
     if not 0.0 < args.match_iou <= 1.0:
         raise ValueError("--match-iou phải thuộc (0, 1].")
@@ -142,6 +233,18 @@ def run_pipeline(args: argparse.Namespace) -> Path:
 
     if not dataset:
         raise ValueError("Dataset không chứa ảnh có nhãn.")
+
+    if not args.clean_labels:
+        injected_frames = apply_injected_labels(
+            dataset,
+            args.error_ground_truth,
+            class_names,
+            config.dataset.split,
+        )
+        print(
+            f"Dùng nhãn đã chèn lỗi cho {injected_frames} frame "
+            f"({args.error_ground_truth})."
+        )
 
     # Không để class ID chưa biết biến thành tên dạng '0', '1', ...
     unknown_ids = {
@@ -275,6 +378,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--sequence-map",
         type=Path,
         help="JSON ánh xạ frame_id sang sequence_id thật.",
+    )
+    parser.add_argument(
+        "--error-ground-truth",
+        type=Path,
+        default=DEFAULT_ERROR_GROUND_TRUTH_PATH,
+        help="Nhãn đã chèn lỗi (modified_boxes) dùng thay nhãn sạch.",
+    )
+    parser.add_argument(
+        "--clean-labels",
+        action="store_true",
+        help="Chạy trên nhãn sạch, bỏ qua Error Ground Truth.",
     )
     parser.add_argument(
         "--output",
