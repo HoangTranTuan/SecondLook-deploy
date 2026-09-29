@@ -1,0 +1,15 @@
+LABEL GUARDIAN — EVALUATION REPORT
+====================================
+Findings file          : data/qa_results/final_findings.json
+Ground-truth file      : data/error_injected/error_ground_truth.json
+Total findings         : 22375
+Ground-truth errors     : 557
+
+Review budget          : 100
+Actually reviewed       : 100
+Errors retrieved @ 100: 12
+Recall@100              : 0.021544 (2.15%)
+
+Errors retrieved overall: 540
+Errors not retrieved     : 17
+Maximum recall           : 0.969479 (96.95%)

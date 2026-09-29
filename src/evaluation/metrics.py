@@ -1,0 +1,277 @@
+"""Compute Recall@K and the review-budget curve from static JSON files.
+
+The order of ``findings`` in ``final_findings.json`` is treated as the ranking.
+An injected error is retrieved when a finding's ``injected_error_id`` matches an
+ID in ``error_ground_truth.json``. Repeated IDs count at most once.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_FINDINGS_PATH = PROJECT_ROOT / "data/qa_results/final_findings.json"
+DEFAULT_GROUND_TRUTH_PATH = PROJECT_ROOT / "data/error_injected/error_ground_truth.json"
+DEFAULT_REPORT_PATH = PROJECT_ROOT / "eval/results/evaluation_report.txt"
+DEFAULT_PLOT_PATH = PROJECT_ROOT / "eval/results/budget_curve.png"
+
+
+@dataclass(frozen=True)
+class BudgetPoint:
+    """Recall reached after reviewing ``budget`` ranked findings."""
+
+    budget: int
+    retrieved_errors: int
+    recall: float
+
+
+@dataclass(frozen=True)
+class EvaluationResult:
+    """Summary metrics and curve data for one ranked findings file."""
+
+    requested_budget: int
+    reviewed_findings: int
+    total_findings: int
+    total_ground_truth_errors: int
+    retrieved_at_budget: int
+    recall_at_budget: float
+    total_retrieved_errors: int
+    maximum_recall: float
+    curve: tuple[BudgetPoint, ...]
+
+
+def _read_json(path: str | Path) -> Any:
+    json_path = Path(path)
+    if not json_path.is_file():
+        raise FileNotFoundError(f"Không tìm thấy file: {json_path}")
+
+    try:
+        return json.loads(json_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"JSON không hợp lệ: {json_path}: {exc}") from exc
+
+
+def load_findings(path: str | Path) -> list[dict[str, Any]]:
+    """Load the ranked findings list from a pipeline output or a raw list."""
+
+    payload = _read_json(path)
+    findings = payload.get("findings") if isinstance(payload, dict) else payload
+
+    if not isinstance(findings, list):
+        raise ValueError("final_findings.json phải chứa danh sách 'findings'.")
+    if any(not isinstance(finding, dict) for finding in findings):
+        raise ValueError("Mỗi finding phải là một JSON object.")
+
+    return findings
+
+
+def load_ground_truth_ids(path: str | Path) -> set[str]:
+    """Load and validate unique injected error IDs from ground truth."""
+
+    payload = _read_json(path)
+    errors = payload.get("errors") if isinstance(payload, dict) else payload
+
+    if not isinstance(errors, list):
+        raise ValueError("error_ground_truth.json phải chứa danh sách 'errors'.")
+
+    ids: list[str] = []
+    for index, error in enumerate(errors):
+        if not isinstance(error, dict):
+            raise ValueError(f"Ground-truth error tại index {index} không phải JSON object.")
+
+        error_id = error.get("injected_error_id")
+        if not isinstance(error_id, str) or not error_id.strip():
+            raise ValueError(f"Ground-truth error tại index {index} thiếu injected_error_id hợp lệ.")
+        ids.append(error_id)
+
+    if not ids:
+        raise ValueError("Ground truth không chứa injected_error_id nào.")
+    if len(ids) != len(set(ids)):
+        raise ValueError("Ground truth chứa injected_error_id bị trùng.")
+
+    return set(ids)
+
+
+def _matched_error_id(finding: dict[str, Any], ground_truth_ids: set[str]) -> str | None:
+    error_id = finding.get("injected_error_id")
+    if isinstance(error_id, str) and error_id in ground_truth_ids:
+        return error_id
+    return None
+
+
+def calculate_recall_at_k(
+    findings: Sequence[dict[str, Any]],
+    ground_truth_ids: set[str],
+    k: int = 100,
+) -> float:
+    """Return unique ground-truth errors retrieved in the first ``k`` findings."""
+
+    if k <= 0:
+        raise ValueError("k phải lớn hơn 0.")
+    if not ground_truth_ids:
+        raise ValueError("ground_truth_ids không được rỗng.")
+
+    retrieved = {
+        error_id for finding in findings[:k] if (error_id := _matched_error_id(finding, ground_truth_ids)) is not None
+    }
+    return len(retrieved) / len(ground_truth_ids)
+
+
+def review_budget_curve(
+    findings: Sequence[dict[str, Any]],
+    ground_truth_ids: set[str],
+    max_budget: int | None = None,
+) -> list[BudgetPoint]:
+    """Build cumulative recall at every review budget from zero onward."""
+
+    if not ground_truth_ids:
+        raise ValueError("ground_truth_ids không được rỗng.")
+    if max_budget is not None and max_budget < 0:
+        raise ValueError("max_budget không được âm.")
+
+    limit = len(findings) if max_budget is None else min(max_budget, len(findings))
+    total_errors = len(ground_truth_ids)
+    retrieved: set[str] = set()
+    points = [BudgetPoint(budget=0, retrieved_errors=0, recall=0.0)]
+
+    for budget, finding in enumerate(findings[:limit], start=1):
+        error_id = _matched_error_id(finding, ground_truth_ids)
+        if error_id is not None:
+            retrieved.add(error_id)
+        points.append(
+            BudgetPoint(
+                budget=budget,
+                retrieved_errors=len(retrieved),
+                recall=len(retrieved) / total_errors,
+            )
+        )
+
+    return points
+
+
+def evaluate(
+    findings: Sequence[dict[str, Any]],
+    ground_truth_ids: set[str],
+    budget: int = 100,
+) -> EvaluationResult:
+    """Calculate Recall@budget plus the complete review-budget curve."""
+
+    if budget <= 0:
+        raise ValueError("budget phải lớn hơn 0.")
+
+    curve = review_budget_curve(findings, ground_truth_ids)
+    reviewed = min(budget, len(findings))
+    point = curve[reviewed]
+    last_point = curve[-1]
+
+    return EvaluationResult(
+        requested_budget=budget,
+        reviewed_findings=reviewed,
+        total_findings=len(findings),
+        total_ground_truth_errors=len(ground_truth_ids),
+        retrieved_at_budget=point.retrieved_errors,
+        recall_at_budget=point.recall,
+        total_retrieved_errors=last_point.retrieved_errors,
+        maximum_recall=last_point.recall,
+        curve=tuple(curve),
+    )
+
+
+def format_text_report(
+    result: EvaluationResult,
+    findings_path: str | Path,
+    ground_truth_path: str | Path,
+) -> str:
+    """Format a deterministic plain-text evaluation report."""
+
+    missing_errors = result.total_ground_truth_errors - result.total_retrieved_errors
+    return "\n".join(
+        [
+            "LABEL GUARDIAN — EVALUATION REPORT",
+            "=" * 36,
+            f"Findings file          : {Path(findings_path)}",
+            f"Ground-truth file      : {Path(ground_truth_path)}",
+            f"Total findings         : {result.total_findings}",
+            f"Ground-truth errors     : {result.total_ground_truth_errors}",
+            "",
+            f"Review budget          : {result.requested_budget}",
+            f"Actually reviewed       : {result.reviewed_findings}",
+            f"Errors retrieved @ {result.requested_budget:<3}: {result.retrieved_at_budget}",
+            f"Recall@{result.requested_budget:<3}              : {result.recall_at_budget:.6f} "
+            f"({result.recall_at_budget:.2%})",
+            "",
+            f"Errors retrieved overall: {result.total_retrieved_errors}",
+            f"Errors not retrieved     : {missing_errors}",
+            f"Maximum recall           : {result.maximum_recall:.6f} ({result.maximum_recall:.2%})",
+            "",
+        ]
+    )
+
+
+def save_text_report(
+    result: EvaluationResult,
+    output_path: str | Path,
+    findings_path: str | Path,
+    ground_truth_path: str | Path,
+) -> Path:
+    """Write the report atomically and return its path."""
+
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    temporary_path.write_text(
+        format_text_report(result, findings_path, ground_truth_path),
+        encoding="utf-8",
+    )
+    temporary_path.replace(path)
+    return path
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Tính Recall@K và vẽ Review Budget Curve.",
+    )
+    parser.add_argument("--findings", type=Path, default=DEFAULT_FINDINGS_PATH)
+    parser.add_argument("--ground-truth", type=Path, default=DEFAULT_GROUND_TRUTH_PATH)
+    parser.add_argument("--budget", type=int, default=100)
+    parser.add_argument("--report", type=Path, default=DEFAULT_REPORT_PATH)
+    parser.add_argument("--plot", type=Path, default=DEFAULT_PLOT_PATH)
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    findings = load_findings(args.findings)
+    ground_truth_ids = load_ground_truth_ids(args.ground_truth)
+    result = evaluate(findings, ground_truth_ids, args.budget)
+
+    report_path = save_text_report(
+        result,
+        args.report,
+        args.findings,
+        args.ground_truth,
+    )
+
+    from src.evaluation.plots import plot_review_budget_curve
+
+    plot_path = plot_review_budget_curve(
+        result.curve,
+        args.plot,
+        highlight_budget=args.budget,
+    )
+
+    print(
+        f"Recall@{args.budget}: {result.retrieved_at_budget}/{result.total_ground_truth_errors} "
+        f"= {result.recall_at_budget:.2%}"
+    )
+    print(f"Report: {report_path}")
+    print(f"Plot  : {plot_path}")
+
+
+if __name__ == "__main__":
+    main()
