@@ -11,7 +11,11 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-from src.evaluation.metrics import BudgetPoint, select_budget_point
+from src.evaluation.metrics import (
+    BudgetPoint,
+    CutoffMetrics,
+    select_budget_point,
+)
 
 
 def plot_review_budget_curve(
@@ -79,6 +83,85 @@ def plot_review_budget_curve(
     axis.legend(loc="lower right")
 
     figure.tight_layout()
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    figure.savefig(temporary_path, format="png", bbox_inches="tight")
+    plt.close(figure)
+    temporary_path.replace(path)
+    return path
+
+
+def plot_confusion_matrices(
+    metrics_by_cutoff: Sequence[CutoffMetrics],
+    output_path: str | Path,
+) -> Path:
+    """Save row-normalized binary confusion matrices for review cutoffs."""
+
+    if not metrics_by_cutoff:
+        raise ValueError("Cần ít nhất một cutoff để vẽ confusion matrix.")
+
+    figure, axes = plt.subplots(
+        1,
+        len(metrics_by_cutoff),
+        figsize=(6.2 * len(metrics_by_cutoff), 5.6),
+        dpi=160,
+        squeeze=False,
+    )
+    axes_list = list(axes[0])
+
+    for axis, metrics in zip(axes_list, metrics_by_cutoff):
+        counts = [
+            [metrics.true_negative, metrics.false_positive],
+            [metrics.false_negative, metrics.true_positive],
+        ]
+        row_totals = [sum(row) for row in counts]
+        normalized = [
+            [value / row_total if row_total else 0.0 for value in row] for row, row_total in zip(counts, row_totals)
+        ]
+
+        axis.imshow(normalized, cmap="Blues", vmin=0.0, vmax=1.0)
+        axis.set_title(
+            f"K={metrics.requested_k}\nPrecision={metrics.precision:.2%}  Recall={metrics.recall:.2%}",
+            fontsize=12,
+            pad=12,
+        )
+        axis.set_xticks([0, 1], labels=["Outside Top-K", "Inside Top-K"])
+        axis.set_yticks([0, 1], labels=["Not injected", "Injected error"])
+        axis.set_xlabel("Review decision")
+        axis.set_ylabel("Ground truth")
+
+        terms = [["TN", "FP"], ["FN", "TP"]]
+        for row_index in range(2):
+            for column_index in range(2):
+                proportion = normalized[row_index][column_index]
+                text_color = "white" if proportion >= 0.55 else "#173c2d"
+                axis.text(
+                    column_index,
+                    row_index,
+                    f"{terms[row_index][column_index]}\n{counts[row_index][column_index]:,}\n{proportion:.2%} of row",
+                    horizontalalignment="center",
+                    verticalalignment="center",
+                    color=text_color,
+                    fontsize=11,
+                    fontweight="bold",
+                )
+
+    figure.suptitle(
+        "Label Guardian — Confusion Matrix by Review Budget",
+        fontsize=16,
+        y=0.99,
+    )
+    figure.text(
+        0.5,
+        0.015,
+        "Positive prediction = finding is selected inside Top-K",
+        horizontalalignment="center",
+        fontsize=9,
+        color="#52665d",
+    )
+    figure.tight_layout(rect=(0, 0.05, 1, 0.94))
+
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_suffix(path.suffix + ".tmp")

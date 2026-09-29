@@ -19,6 +19,7 @@ DEFAULT_FINDINGS_PATH = PROJECT_ROOT / "data/qa_results/final_findings.json"
 DEFAULT_GROUND_TRUTH_PATH = PROJECT_ROOT / "data/error_injected/error_ground_truth.json"
 DEFAULT_REPORT_PATH = PROJECT_ROOT / "eval/results/evaluation_report.txt"
 DEFAULT_PLOT_PATH = PROJECT_ROOT / "eval/results/budget_curve.png"
+DEFAULT_CONFUSION_PLOT_PATH = PROJECT_ROOT / "eval/results/confusion_matrix.png"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,20 @@ class EvaluationResult:
     total_retrieved_errors: int
     maximum_recall: float
     curve: tuple[BudgetPoint, ...]
+
+
+@dataclass(frozen=True)
+class CutoffMetrics:
+    """Binary ranking metrics when the first ``k`` findings are reviewed."""
+
+    requested_k: int
+    reviewed_findings: int
+    true_positive: int
+    false_positive: int
+    false_negative: int
+    true_negative: int
+    precision: float
+    recall: float
 
 
 def _read_json(path: str | Path) -> Any:
@@ -120,6 +135,54 @@ def calculate_recall_at_k(
         error_id for finding in findings[:k] if (error_id := _matched_error_id(finding, ground_truth_ids)) is not None
     }
     return len(retrieved) / len(ground_truth_ids)
+
+
+def calculate_metrics_at_k(
+    findings: Sequence[dict[str, Any]],
+    ground_truth_ids: set[str],
+    k: int,
+) -> CutoffMetrics:
+    """Calculate Precision, Recall and a binary confusion matrix at ``k``.
+
+    Reviewing a top-K finding is the positive prediction. Each unique injected
+    error is one actual positive. Ground-truth errors that have no finding are
+    retained as false negatives so this recall matches :func:`calculate_recall_at_k`.
+    """
+
+    if k <= 0:
+        raise ValueError("k phải lớn hơn 0.")
+    if not ground_truth_ids:
+        raise ValueError("ground_truth_ids không được rỗng.")
+
+    reviewed = min(k, len(findings))
+    retrieved_at_k = {
+        error_id
+        for finding in findings[:reviewed]
+        if (error_id := _matched_error_id(finding, ground_truth_ids)) is not None
+    }
+    retrieved_overall = {
+        error_id for finding in findings if (error_id := _matched_error_id(finding, ground_truth_ids)) is not None
+    }
+
+    true_positive = len(retrieved_at_k)
+    false_positive = reviewed - true_positive
+    false_negative = len(ground_truth_ids) - true_positive
+    total_negative_findings = len(findings) - len(retrieved_overall)
+    true_negative = total_negative_findings - false_positive
+
+    if true_negative < 0:
+        raise ValueError("Không thể tạo confusion matrix nhất quán từ findings.")
+
+    return CutoffMetrics(
+        requested_k=k,
+        reviewed_findings=reviewed,
+        true_positive=true_positive,
+        false_positive=false_positive,
+        false_negative=false_negative,
+        true_negative=true_negative,
+        precision=true_positive / reviewed if reviewed else 0.0,
+        recall=true_positive / len(ground_truth_ids),
+    )
 
 
 def review_budget_curve(
@@ -209,31 +272,52 @@ def format_text_report(
     result: EvaluationResult,
     findings_path: str | Path,
     ground_truth_path: str | Path,
+    cutoff_metrics: Sequence[CutoffMetrics] = (),
 ) -> str:
     """Format a deterministic plain-text evaluation report."""
 
     missing_errors = result.total_ground_truth_errors - result.total_retrieved_errors
-    return "\n".join(
-        [
-            "LABEL GUARDIAN — EVALUATION REPORT",
-            "=" * 36,
-            f"Findings file          : {Path(findings_path)}",
-            f"Ground-truth file      : {Path(ground_truth_path)}",
-            f"Total findings         : {result.total_findings}",
-            f"Ground-truth errors     : {result.total_ground_truth_errors}",
-            "",
-            f"Review budget          : {result.requested_budget}",
-            f"Actually reviewed       : {result.reviewed_findings}",
-            f"Errors retrieved @ {result.requested_budget:<3}: {result.retrieved_at_budget}",
-            f"Recall@{result.requested_budget:<3}              : {result.recall_at_budget:.6f} "
-            f"({result.recall_at_budget:.2%})",
-            "",
-            f"Errors retrieved overall: {result.total_retrieved_errors}",
-            f"Errors not retrieved     : {missing_errors}",
-            f"Maximum recall           : {result.maximum_recall:.6f} ({result.maximum_recall:.2%})",
-            "",
-        ]
-    )
+    lines = [
+        "LABEL GUARDIAN — EVALUATION REPORT",
+        "=" * 36,
+        f"Findings file          : {Path(findings_path)}",
+        f"Ground-truth file      : {Path(ground_truth_path)}",
+        f"Total findings         : {result.total_findings}",
+        f"Ground-truth errors     : {result.total_ground_truth_errors}",
+        "",
+        f"Review budget          : {result.requested_budget}",
+        f"Actually reviewed       : {result.reviewed_findings}",
+        f"Errors retrieved @ {result.requested_budget:<3}: {result.retrieved_at_budget}",
+        f"Recall@{result.requested_budget:<3}              : {result.recall_at_budget:.6f} "
+        f"({result.recall_at_budget:.2%})",
+        "",
+        f"Errors retrieved overall: {result.total_retrieved_errors}",
+        f"Errors not retrieved     : {missing_errors}",
+        f"Maximum recall           : {result.maximum_recall:.6f} ({result.maximum_recall:.2%})",
+        "",
+    ]
+
+    if cutoff_metrics:
+        lines.extend(
+            [
+                "PRECISION, RECALL & CONFUSION MATRIX",
+                "=" * 36,
+            ]
+        )
+        for metrics in cutoff_metrics:
+            lines.extend(
+                [
+                    f"K={metrics.requested_k}",
+                    f"  Reviewed  : {metrics.reviewed_findings}",
+                    f"  Precision : {metrics.precision:.6f} ({metrics.precision:.2%})",
+                    f"  Recall    : {metrics.recall:.6f} ({metrics.recall:.2%})",
+                    f"  TP={metrics.true_positive}  FP={metrics.false_positive}  "
+                    f"FN={metrics.false_negative}  TN={metrics.true_negative}",
+                    "",
+                ]
+            )
+
+    return "\n".join(lines)
 
 
 def save_text_report(
@@ -241,6 +325,7 @@ def save_text_report(
     output_path: str | Path,
     findings_path: str | Path,
     ground_truth_path: str | Path,
+    cutoff_metrics: Sequence[CutoffMetrics] = (),
 ) -> Path:
     """Write the report atomically and return its path."""
 
@@ -248,7 +333,7 @@ def save_text_report(
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_suffix(path.suffix + ".tmp")
     temporary_path.write_text(
-        format_text_report(result, findings_path, ground_truth_path),
+        format_text_report(result, findings_path, ground_truth_path, cutoff_metrics),
         encoding="utf-8",
     )
     temporary_path.replace(path)
@@ -262,8 +347,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--findings", type=Path, default=DEFAULT_FINDINGS_PATH)
     parser.add_argument("--ground-truth", type=Path, default=DEFAULT_GROUND_TRUTH_PATH)
     parser.add_argument("--budget", type=int, default=100)
+    parser.add_argument("--cutoffs", type=int, nargs="+", default=[100, 500])
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT_PATH)
     parser.add_argument("--plot", type=Path, default=DEFAULT_PLOT_PATH)
+    parser.add_argument(
+        "--confusion-plot",
+        type=Path,
+        default=DEFAULT_CONFUSION_PLOT_PATH,
+    )
     return parser
 
 
@@ -272,28 +363,41 @@ def main() -> None:
     findings = load_findings(args.findings)
     ground_truth_ids = load_ground_truth_ids(args.ground_truth)
     result = evaluate(findings, ground_truth_ids, args.budget)
+    cutoff_metrics = tuple(calculate_metrics_at_k(findings, ground_truth_ids, cutoff) for cutoff in args.cutoffs)
 
     report_path = save_text_report(
         result,
         args.report,
         args.findings,
         args.ground_truth,
+        cutoff_metrics,
     )
 
-    from src.evaluation.plots import plot_review_budget_curve
+    from src.evaluation.plots import (
+        plot_confusion_matrices,
+        plot_review_budget_curve,
+    )
 
     plot_path = plot_review_budget_curve(
         result.curve,
         args.plot,
         highlight_budget=args.budget,
     )
-
-    print(
-        f"Recall@{args.budget}: {result.retrieved_at_budget}/{result.total_ground_truth_errors} "
-        f"= {result.recall_at_budget:.2%}"
+    confusion_plot_path = plot_confusion_matrices(
+        cutoff_metrics,
+        args.confusion_plot,
     )
-    print(f"Report: {report_path}")
-    print(f"Plot  : {plot_path}")
+
+    for metrics in cutoff_metrics:
+        print(
+            f"K={metrics.requested_k}: Precision={metrics.precision:.2%}, "
+            f"Recall={metrics.recall:.2%}, TP={metrics.true_positive}, "
+            f"FP={metrics.false_positive}, FN={metrics.false_negative}, "
+            f"TN={metrics.true_negative}"
+        )
+    print(f"Report          : {report_path}")
+    print(f"Budget plot     : {plot_path}")
+    print(f"Confusion matrix: {confusion_plot_path}")
 
 
 if __name__ == "__main__":

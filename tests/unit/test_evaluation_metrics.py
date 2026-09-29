@@ -6,6 +6,7 @@ from PIL import Image
 
 from src.evaluation.metrics import (
     BudgetPoint,
+    calculate_metrics_at_k,
     calculate_recall_at_k,
     evaluate,
     load_findings,
@@ -14,7 +15,10 @@ from src.evaluation.metrics import (
     save_text_report,
     select_budget_point,
 )
-from src.evaluation.plots import plot_review_budget_curve
+from src.evaluation.plots import (
+    plot_confusion_matrices,
+    plot_review_budget_curve,
+)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/qa_engine"
 FINDINGS_PATH = FIXTURES / "sample_final_findings.json"
@@ -47,6 +51,26 @@ def test_review_budget_curve_is_cumulative():
     assert [point.budget for point in points] == [0, 1, 2, 3]
     assert [point.retrieved_errors for point in points] == [0, 0, 1, 2]
     assert [point.recall for point in points] == [0.0, 0.0, 0.5, 1.0]
+
+
+def test_precision_recall_and_confusion_matrix_at_k_include_missing_errors():
+    findings = [
+        {"injected_error_id": "ERR_A"},
+        {"injected_error_id": None},
+        {"injected_error_id": "ERR_B"},
+        {"injected_error_id": None},
+    ]
+    ground_truth_ids = {"ERR_A", "ERR_B", "ERR_MISSING"}
+
+    metrics = calculate_metrics_at_k(findings, ground_truth_ids, k=2)
+
+    assert metrics.reviewed_findings == 2
+    assert metrics.true_positive == 1
+    assert metrics.false_positive == 1
+    assert metrics.false_negative == 2
+    assert metrics.true_negative == 1
+    assert metrics.precision == 0.5
+    assert metrics.recall == pytest.approx(1 / 3)
 
 
 def test_fixture_contract_and_evaluation_result():
@@ -106,21 +130,35 @@ def test_report_and_plot_are_created(tmp_path):
     findings = load_findings(FINDINGS_PATH)
     ground_truth_ids = load_ground_truth_ids(GROUND_TRUTH_PATH)
     result = evaluate(findings, ground_truth_ids, budget=4)
+    cutoff_metrics = (
+        calculate_metrics_at_k(findings, ground_truth_ids, 2),
+        calculate_metrics_at_k(findings, ground_truth_ids, 4),
+    )
 
     report_path = save_text_report(
         result,
         tmp_path / "evaluation_report.txt",
         FINDINGS_PATH,
         GROUND_TRUTH_PATH,
+        cutoff_metrics,
     )
     plot_path = plot_review_budget_curve(
         result.curve,
         tmp_path / "budget_curve.png",
         highlight_budget=4,
     )
+    confusion_path = plot_confusion_matrices(
+        cutoff_metrics,
+        tmp_path / "confusion_matrix.png",
+    )
 
     assert "Recall@4" in report_path.read_text(encoding="utf-8")
+    assert "Precision" in report_path.read_text(encoding="utf-8")
     with Image.open(plot_path) as image:
         assert image.format == "PNG"
         assert image.width > 1000
+        assert image.height > 600
+    with Image.open(confusion_path) as image:
+        assert image.format == "PNG"
+        assert image.width > 1500
         assert image.height > 600
