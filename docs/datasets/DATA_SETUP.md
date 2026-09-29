@@ -91,7 +91,7 @@ which python
 
 ## 3. Tải dataset gốc
 
-Tải dataset `kitti-1` từ Drive của nhóm hoặc nguồn Roboflow mà nhóm đang sử dụng.
+Tải dataset [kitti-1](https://drive.google.com/drive/folders/1y6X0hDyKR5GeFQAR5fby3rWj-1AKG7tf?usp=drive_link)
 
 Sau khi tải:
 
