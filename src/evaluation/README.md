@@ -108,6 +108,7 @@ Test bao phủ:
 
 - Recall theo đúng thứ tự ranking.
 - Không đếm trùng `injected_error_id`.
+- Findings rỗng trả về Recall bằng 0, không phát sinh lỗi index.
+- Chọn đúng budget khi curve chỉ chứa các mốc thưa hoặc không theo thứ tự.
 - Từ chối ground truth có ID trùng hoặc không hợp lệ.
 - Tạo báo cáo text và ảnh PNG thành công.
-

@@ -154,6 +154,29 @@ def review_budget_curve(
     return points
 
 
+def select_budget_point(
+    points: Sequence[BudgetPoint],
+    budget: int,
+) -> BudgetPoint:
+    """Select the greatest available curve point at or below ``budget``.
+
+    Curves produced by :func:`review_budget_curve` contain every integer budget,
+    but accepting sparse or unordered points keeps consumers independent from
+    that implementation detail.
+    """
+
+    if not points:
+        raise ValueError("Review Budget Curve cần ít nhất một điểm.")
+    if budget < 0:
+        raise ValueError("budget không được âm.")
+
+    eligible = [point for point in points if point.budget <= budget]
+    if eligible:
+        return max(eligible, key=lambda point: point.budget)
+
+    return min(points, key=lambda point: point.budget)
+
+
 def evaluate(
     findings: Sequence[dict[str, Any]],
     ground_truth_ids: set[str],
@@ -166,8 +189,8 @@ def evaluate(
 
     curve = review_budget_curve(findings, ground_truth_ids)
     reviewed = min(budget, len(findings))
-    point = curve[reviewed]
-    last_point = curve[-1]
+    point = select_budget_point(curve, reviewed)
+    last_point = max(curve, key=lambda curve_point: curve_point.budget)
 
     return EvaluationResult(
         requested_budget=budget,

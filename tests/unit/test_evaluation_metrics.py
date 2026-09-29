@@ -5,12 +5,14 @@ import pytest
 from PIL import Image
 
 from src.evaluation.metrics import (
+    BudgetPoint,
     calculate_recall_at_k,
     evaluate,
     load_findings,
     load_ground_truth_ids,
     review_budget_curve,
     save_text_report,
+    select_budget_point,
 )
 from src.evaluation.plots import plot_review_budget_curve
 
@@ -58,6 +60,28 @@ def test_fixture_contract_and_evaluation_result():
     assert result.retrieved_at_budget == 4
     assert result.recall_at_budget == 1.0
     assert result.maximum_recall == 1.0
+
+
+def test_empty_findings_return_zero_recall_without_index_error():
+    result = evaluate([], {"ERR_A", "ERR_B"}, budget=100)
+
+    assert result.reviewed_findings == 0
+    assert result.retrieved_at_budget == 0
+    assert result.recall_at_budget == 0.0
+    assert result.maximum_recall == 0.0
+    assert result.curve == (BudgetPoint(budget=0, retrieved_errors=0, recall=0.0),)
+
+
+def test_select_budget_point_supports_sparse_unordered_curves():
+    points = [
+        BudgetPoint(budget=80, retrieved_errors=3, recall=0.75),
+        BudgetPoint(budget=0, retrieved_errors=0, recall=0.0),
+        BudgetPoint(budget=25, retrieved_errors=1, recall=0.25),
+    ]
+
+    assert select_budget_point(points, 50).budget == 25
+    assert select_budget_point(points, 100).budget == 80
+    assert select_budget_point(points, 0).budget == 0
 
 
 def test_duplicate_ground_truth_ids_are_rejected(tmp_path):

@@ -11,7 +11,7 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-from src.evaluation.metrics import BudgetPoint
+from src.evaluation.metrics import BudgetPoint, select_budget_point
 
 
 def plot_review_budget_curve(
@@ -27,8 +27,7 @@ def plot_review_budget_curve(
 
     budgets = [point.budget for point in points]
     recalls_percent = [point.recall * 100 for point in points]
-    highlighted_index = min(max(highlight_budget, 0), len(points) - 1)
-    highlighted = points[highlighted_index]
+    highlighted = select_budget_point(points, max(highlight_budget, 0))
 
     figure, axis = plt.subplots(figsize=(11, 7), dpi=160)
     axis.plot(
@@ -46,7 +45,7 @@ def plot_review_budget_curve(
         linewidth=1.2,
         s=70,
         zorder=3,
-        label=f"Recall@{highlight_budget} = {highlighted.recall:.2%}",
+        label=f"Recall@{highlighted.budget} = {highlighted.recall:.2%}",
     )
 
     axis.annotate(
