@@ -4,6 +4,13 @@ uvicorn[standard]>=0.34.0
 pydantic>=2.10.0
 pydantic-settings>=2.7.0
 python-dotenv>=1.0.0
+pyyaml>=6.0.0
+pillow>=10.0.0
+
+# QA Engine (YOLO reference + association)
+numpy>=1.26.0
+scipy>=1.11.0
+ultralytics>=8.3.0
 
 # AI / LangChain
 langchain>=0.3.0
@@ -21,5 +28,6 @@ langgraph>=0.2.0
 # Dev tools
 ruff>=0.8.0
 pytest>=8.0.0
+pytest-cov>=6.0.0
 pytest-asyncio>=0.24.0
 httpx>=0.28.0

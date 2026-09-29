@@ -1,0 +1,45 @@
+{
+  "dataset": "SYNTHETIC_KITTI",
+  "split": "train",
+  "total_errors": 4,
+  "errors": [
+    {
+      "frame_id": "000007",
+      "object_id": "obj_1",
+      "error_type": "box_perturbation",
+      "injected_error_id": "ERR_000007_BOX_PERTURBATION",
+      "error_log": {
+        "original_box": {"object_id": "obj_1", "class": "Car", "bbox": [100, 100, 200, 200]},
+        "perturbed_box": {"object_id": "obj_1", "class": "Car", "bbox": [120, 115, 220, 215]}
+      }
+    },
+    {
+      "frame_id": "000014",
+      "object_id": "obj_2",
+      "error_type": "class_mutation",
+      "injected_error_id": "ERR_000014_CLASS_MUTATION",
+      "error_log": {
+        "original_box": {"object_id": "obj_2", "class": "Car", "bbox": [300, 150, 420, 260]},
+        "mutated_box": {"object_id": "obj_2", "class": "Truck", "bbox": [300, 150, 420, 260]}
+      }
+    },
+    {
+      "frame_id": "000026",
+      "object_id": "spurious_3",
+      "error_type": "spurious_box",
+      "injected_error_id": "ERR_000026_SPURIOUS_BOX",
+      "error_log": {
+        "injected_box": {"object_id": "obj_3", "class": "Pedestrian", "bbox": [50, 60, 110, 140]}
+      }
+    },
+    {
+      "frame_id": "000029",
+      "object_id": "obj_1",
+      "error_type": "missing_box",
+      "injected_error_id": "ERR_000029_MISSING_BOX",
+      "error_log": {
+        "removed_box": {"object_id": "obj_1", "class": "Car", "bbox": [698, 181, 789, 251]}
+      }
+    }
+  ]
+}

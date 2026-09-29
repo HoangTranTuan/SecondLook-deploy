@@ -1,0 +1,363 @@
+{
+  "calibration": {
+    "geometry": {
+      "slope": 20.0,
+      "intercept": -5.0
+    },
+    "class": {
+      "slope": 8.0,
+      "intercept": -4.0
+    },
+    "existence": {
+      "slope": 4.0,
+      "intercept": -1.0
+    }
+  },
+  "sources": {
+    "matched_objects": "tests/fixtures/qa_engine/sample_matched_objects.json",
+    "error_ground_truth": "tests/fixtures/qa_engine/sample_error_ground_truth.json"
+  },
+  "total_findings": 7,
+  "findings": [
+    {
+      "sequence_id": null,
+      "frame_id": "000007",
+      "object_id": "obj_1",
+      "error_type": "box_perturbation",
+      "aggregate_score": 0.991123,
+      "injected_error_id": "ERR_000007_BOX_PERTURBATION",
+      "abstained_modules": [
+        "existence"
+      ],
+      "original_box": [
+        120,
+        115,
+        220,
+        215
+      ],
+      "suggestion_box": [
+        100,
+        100,
+        200,
+        200
+      ],
+      "details": {
+        "is_matched": true,
+        "original_class": "Car",
+        "reference_class": "Car",
+        "dominant_module": "geometry",
+        "module_scores": {
+          "geometry": {
+            "raw_score": 0.484848,
+            "calibrated_score": 0.99096,
+            "abstain_reason": null
+          },
+          "class": {
+            "raw_score": 0.0,
+            "calibrated_score": 0.017986,
+            "abstain_reason": null
+          },
+          "existence": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "matched"
+          }
+        },
+        "association": {
+          "reference_confidence": 0.88,
+          "iou": 0.52
+        },
+        "rank": 1
+      }
+    },
+    {
+      "sequence_id": null,
+      "frame_id": "000014",
+      "object_id": "obj_2",
+      "error_type": "class_mutation",
+      "aggregate_score": 0.961268,
+      "injected_error_id": "ERR_000014_CLASS_MUTATION",
+      "abstained_modules": [
+        "existence"
+      ],
+      "original_box": [
+        300,
+        150,
+        420,
+        260
+      ],
+      "suggestion_box": [
+        301,
+        150,
+        421,
+        259
+      ],
+      "details": {
+        "is_matched": true,
+        "original_class": "Truck",
+        "reference_class": "Car",
+        "dominant_module": "class",
+        "module_scores": {
+          "geometry": {
+            "raw_score": 0.025396,
+            "calibrated_score": 0.011073,
+            "abstain_reason": null
+          },
+          "class": {
+            "raw_score": 0.9,
+            "calibrated_score": 0.960834,
+            "abstain_reason": null
+          },
+          "existence": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "matched"
+          }
+        },
+        "association": {
+          "reference_confidence": 0.9,
+          "iou": 0.97
+        },
+        "rank": 2
+      }
+    },
+    {
+      "sequence_id": null,
+      "frame_id": "000026",
+      "object_id": "spurious_3",
+      "error_type": "spurious_box",
+      "aggregate_score": 0.952574,
+      "injected_error_id": "ERR_000026_SPURIOUS_BOX",
+      "abstained_modules": [
+        "geometry",
+        "class"
+      ],
+      "original_box": [
+        50,
+        60,
+        110,
+        140
+      ],
+      "suggestion_box": null,
+      "details": {
+        "is_matched": false,
+        "original_class": "Pedestrian",
+        "reference_class": null,
+        "dominant_module": "existence",
+        "module_scores": {
+          "geometry": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "unmatched"
+          },
+          "class": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "unmatched"
+          },
+          "existence": {
+            "raw_score": 1.0,
+            "calibrated_score": 0.952574,
+            "abstain_reason": null
+          }
+        },
+        "association": {},
+        "rank": 3
+      }
+    },
+    {
+      "sequence_id": null,
+      "frame_id": "000029",
+      "object_id": "reference_only:ref_0",
+      "error_type": "missing_box",
+      "aggregate_score": 0.916827,
+      "injected_error_id": "ERR_000029_MISSING_BOX",
+      "abstained_modules": [
+        "geometry",
+        "class"
+      ],
+      "original_box": null,
+      "suggestion_box": [
+        700,
+        180,
+        790,
+        250
+      ],
+      "details": {
+        "is_matched": false,
+        "original_class": null,
+        "reference_class": "Car",
+        "dominant_module": "existence",
+        "module_scores": {
+          "geometry": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "unmatched"
+          },
+          "class": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "unmatched"
+          },
+          "existence": {
+            "raw_score": 0.85,
+            "calibrated_score": 0.916827,
+            "abstain_reason": null
+          }
+        },
+        "association": {
+          "reference_confidence": 0.85
+        },
+        "rank": 4
+      }
+    },
+    {
+      "sequence_id": null,
+      "frame_id": "000051",
+      "object_id": "reference_only:ref_1",
+      "error_type": "missing_box",
+      "aggregate_score": 0.549834,
+      "injected_error_id": null,
+      "abstained_modules": [
+        "geometry",
+        "class"
+      ],
+      "original_box": null,
+      "suggestion_box": [
+        10,
+        200,
+        40,
+        260
+      ],
+      "details": {
+        "is_matched": false,
+        "original_class": null,
+        "reference_class": "Pedestrian",
+        "dominant_module": "existence",
+        "module_scores": {
+          "geometry": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "unmatched"
+          },
+          "class": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "unmatched"
+          },
+          "existence": {
+            "raw_score": 0.3,
+            "calibrated_score": 0.549834,
+            "abstain_reason": null
+          }
+        },
+        "association": {
+          "reference_confidence": 0.3
+        },
+        "rank": 5
+      }
+    },
+    {
+      "sequence_id": null,
+      "frame_id": "000051",
+      "object_id": "obj_0",
+      "error_type": "box_perturbation",
+      "aggregate_score": 0.113717,
+      "injected_error_id": null,
+      "abstained_modules": [
+        "existence"
+      ],
+      "original_box": [
+        400,
+        170,
+        470,
+        220
+      ],
+      "suggestion_box": [
+        403,
+        172,
+        472,
+        222
+      ],
+      "details": {
+        "is_matched": true,
+        "original_class": "Van",
+        "reference_class": "Van",
+        "dominant_module": "geometry",
+        "module_scores": {
+          "geometry": {
+            "raw_score": 0.138725,
+            "calibrated_score": 0.097484,
+            "abstain_reason": null
+          },
+          "class": {
+            "raw_score": 0.0,
+            "calibrated_score": 0.017986,
+            "abstain_reason": null
+          },
+          "existence": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "matched"
+          }
+        },
+        "association": {
+          "reference_confidence": 0.8,
+          "iou": 0.86
+        },
+        "rank": 6
+      }
+    },
+    {
+      "sequence_id": null,
+      "frame_id": "000007",
+      "object_id": "obj_0",
+      "error_type": "box_perturbation",
+      "aggregate_score": 0.043129,
+      "injected_error_id": null,
+      "abstained_modules": [
+        "existence"
+      ],
+      "original_box": [
+        600,
+        170,
+        680,
+        230
+      ],
+      "suggestion_box": [
+        602,
+        171,
+        681,
+        231
+      ],
+      "details": {
+        "is_matched": true,
+        "original_class": "Car",
+        "reference_class": "Car",
+        "dominant_module": "geometry",
+        "module_scores": {
+          "geometry": {
+            "raw_score": 0.068044,
+            "calibrated_score": 0.025603,
+            "abstain_reason": null
+          },
+          "class": {
+            "raw_score": 0.0,
+            "calibrated_score": 0.017986,
+            "abstain_reason": null
+          },
+          "existence": {
+            "raw_score": null,
+            "calibrated_score": null,
+            "abstain_reason": "matched"
+          }
+        },
+        "association": {
+          "reference_confidence": 0.93,
+          "iou": 0.94
+        },
+        "rank": 7
+      }
+    }
+  ]
+}

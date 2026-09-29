@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI20K — Trợ lý AI</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { font-family: system-ui, -apple-system, sans-serif; color: #24332e; background: #f8faf8; }
+    body { margin: 0; }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, textarea:focus-visible { outline: 3px solid #8ec8aa; outline-offset: 4px; }
+    .app { display: flex; min-height: 100vh; min-height: 100dvh; }
+    aside { width: 250px; flex-shrink: 0; background: #eef3ef; padding: 30px 22px; display: flex; flex-direction: column; border-right: 1px solid #e0e7e1; }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 23px; font-weight: 750; letter-spacing: -1px; }
+    .logo { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: #24684b; color: white; font-size: 24px; }
+    .new { margin-top: 36px; border: 1px solid #cbd9cf; border-radius: 12px; background: white; padding: 13px; color: #245c44; text-align: left; }
+    .aside-label { margin-top: 32px; font-size: 11px; letter-spacing: 1.5px; color: #6a7c70; }
+    .active { background: #dfeae2; border-radius: 10px; padding: 13px; font-size: 14px; }
+    .aside-footer { margin-top: auto; padding-top: 24px; font-size: 13px; color: #66786c; line-height: 1.7; }
+    main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    header { min-height: 80px; padding: 20px 36px; border-bottom: 1px solid #e8ece8; display: flex; align-items: center; justify-content: space-between; gap: 15px; }
+    header strong { font-size: 15px; } header span { font-size: 12px; color: #64796b; }
+    .workspace { overflow-y: auto; flex: 1; padding: 36px 24px; }
+    .welcome { max-width: 720px; margin: 7vh auto 0; }
+    .eyebrow { color: #357654; font-size: 12px; letter-spacing: 2px; font-weight: 700; }
+    h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.2; font-weight: 600; letter-spacing: -1.5px; margin: 18px 0; }
+    .intro { color: #718075; line-height: 1.8; }
+    .suggestions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 34px; }
+    .suggestions button { background: white; border: 1px solid #e0e7e1; border-radius: 16px; padding: 20px; text-align: left; color: inherit; transition: border-color .2s, background .2s; }
+    .suggestions button:hover { border-color: #8bb19a; background: #f0f6f1; }
+    .suggestions b { display: block; margin: 16px 0 8px; font-size: 14px; }
+    .suggestions small { color: #718075; line-height: 1.6; }
+    #messages { max-width: 760px; margin: auto; }
+    .message { margin: 0 0 24px; padding: 18px 22px; background: #fff; border: 1px solid #e3e9e4; border-radius: 16px; }
+    .message.user { background: #edf4ee; margin-left: 36px; }
+    .message strong { font-size: 12px; color: #357654; }
+    .message p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; margin-bottom: 0; }
+    .composer { width: min(808px, 100%); align-self: center; padding: 12px 24px 22px; }
+    form { background: white; border: 1px solid #d9e2db; border-radius: 18px; padding: 16px; box-shadow: 0 6px 24px #24483108; }
+    textarea { width: 100%; resize: vertical; min-height: 64px; max-height: 180px; border: 0; background: transparent; color: inherit; padding: 4px; }
+    .form-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+    .hint { color: #7a887e; font-size: 12px; }
+    #send { background: #286749; color: white; border: 0; padding: 10px 20px; border-radius: 10px; }
+    button:disabled { cursor: wait; opacity: .55; }
+    .disclaimer { text-align: center; font-size: 11px; color: #7a887e; margin: 12px 0 0; }
+    #status { font-size: 13px; color: #68796d; min-height: 22px; padding: 0 5px 7px; }
+    @media (max-width: 760px) { aside { width: 190px; padding: 24px 16px; } .suggestions { grid-template-columns: 1fr; } .welcome { margin-top: 0; } .suggestions button { padding: 14px; } .suggestions b { margin: 6px 0; } }
+    @media (max-width: 560px) { aside { width: auto; padding: 12px; } .brand { font-size: 0; } .new { font-size: 0; padding: 10px; margin-top: 20px; } .new::before { content: '+'; font-size: 22px; } .aside-label, .active, .aside-footer { display: none; } header { padding: 18px; } header span { display: none; } .workspace { padding: 24px 16px; } .composer { padding: 10px 14px 16px; } .hint { display: none; } .form-bottom { justify-content: flex-end; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <div class="brand"><span class="logo" aria-hidden="true">✳</span> AI20K</div>
+      <button class="new" id="new-chat" aria-label="Cuộc trò chuyện mới">＋ Cuộc trò chuyện mới</button>
+      <p class="aside-label">KHÔNG GIAN LÀM VIỆC</p>
+      <div class="active">Trợ lý AI</div>
+      <div class="aside-footer">Một ý tưởng nhỏ.<br>Một khởi đầu mới.</div>
+    </aside>
+    <main>
+      <header><strong>Trợ lý AI <span> / Không gian của bạn</span></strong><span>AI20K · P-033</span></header>
+      <div class="workspace" id="workspace">
+        <section class="welcome" id="welcome">
+          <div class="eyebrow">CÙNG BẠN KHÁM PHÁ</div>
+          <h1>Xin chào,<br>hôm nay bạn cần giúp gì?</h1>
+          <p class="intro">Đặt câu hỏi, phát triển ý tưởng hoặc tìm một góc nhìn mới.<br>Hãy bắt đầu bằng điều bạn đang quan tâm.</p>
+          <div class="suggestions">
+            <button type="button" data-prompt="Hãy giúp tôi lên ý tưởng cho một dự án mới. Bạn cần biết những thông tin gì?"><span aria-hidden="true">✧</span><b>Khơi nguồn ý tưởng</b><small>Cùng tìm hướng đi cho dự án tiếp theo.</small></button>
+            <button type="button" data-prompt="Tôi muốn bạn tóm tắt một nội dung. Hãy hướng dẫn tôi gửi thông tin cần thiết."><span aria-hidden="true">≡</span><b>Tóm tắt nội dung</b><small>Nắm bắt những ý chính nhanh chóng.</small></button>
+            <button type="button" data-prompt="Hãy giúp tôi lập kế hoạch công việc trong tuần. Bạn cần biết gì về mục tiêu của tôi?"><span aria-hidden="true">↗</span><b>Lập kế hoạch</b><small>Biến mục tiêu thành từng bước cụ thể.</small></button>
+          </div>
+        </section>
+        <div id="messages" role="log" aria-label="Nội dung trò chuyện" aria-live="polite"></div>
+      </div>
+      <div class="composer">
+        <div id="status" role="status"></div>
+        <form id="chat-form">
+          <textarea id="input" aria-label="Tin nhắn của bạn" placeholder="Nhập câu hỏi của bạn…" maxlength="5000" required></textarea>
+          <div class="form-bottom"><span class="hint">Enter để gửi · Shift + Enter để xuống dòng</span><button id="send" type="submit">Gửi tin nhắn ↑</button></div>
+        </form>
+        <p class="disclaimer">AI có thể mắc sai sót. Hãy kiểm tra lại thông tin quan trọng.</p>
+      </div>
+    </main>
+  </div>
+  <script>
+    const input = document.getElementById('input');
+    const form = document.getElementById('chat-form');
+    const messages = document.getElementById('messages');
+    const welcome = document.getElementById('welcome');
+    const status = document.getElementById('status');
+    const send = document.getElementById('send');
+    const newChat = document.getElementById('new-chat');
+    const workspace = document.getElementById('workspace');
+    let busy = false;
+    function addMessage(role, content) {
+      const item = document.createElement('article');
+      item.className = 'message ' + role;
+      const label = document.createElement('strong');
+      label.textContent = role === 'user' ? 'BẠN' : 'TRỢ LÝ AI';
+      const text = document.createElement('p');
+      text.textContent = content;
+      item.append(label, text);
+      messages.append(item);
+      workspace.scrollTop = workspace.scrollHeight;
+      return item;
+    }
+    document.querySelectorAll('[data-prompt]').forEach(button => {
+      button.addEventListener('click', () => { input.value = button.dataset.prompt; input.focus(); });
+    });
+    newChat.addEventListener('click', () => {
+      if (busy) return;
+      messages.replaceChildren(); welcome.hidden = false; status.textContent = ''; input.value = ''; input.focus();
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const message = input.value.trim();
+      if (!message || busy) return;
+      if (location.protocol === 'file:') {
+        status.textContent = 'Để trò chuyện, hãy chạy máy chủ và mở http://localhost:8000.';
+        return;
+      }
+      busy = true; send.disabled = true; newChat.disabled = true; input.disabled = true;
+      welcome.hidden = true;
+      const userMessage = addMessage('user', message);
+      input.value = ''; status.textContent = 'Trợ lý đang trả lời…';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 60000);
+      try {
+        const response = await fetch('/api/v1/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message }), signal: controller.signal
+        });
+        if (!response.ok) throw new Error('Không thể nhận phản hồi (HTTP ' + response.status + '). Hãy thử lại.');
+        const data = await response.json();
+        if (typeof data.response !== 'string' || !data.response.trim()) throw new Error('Trợ lý chưa trả về nội dung. Hãy thử lại.');
+        addMessage('assistant', data.response); status.textContent = '';
+      } catch (error) {
+        userMessage.remove(); input.value = message;
+        welcome.hidden = messages.childElementCount > 0;
+        status.textContent = error.name === 'AbortError' ? 'Yêu cầu quá thời gian chờ. Bạn có thể gửi lại.' : error.message;
+      } finally {
+        clearTimeout(timeout); busy = false; send.disabled = false; newChat.disabled = false; input.disabled = false; input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
