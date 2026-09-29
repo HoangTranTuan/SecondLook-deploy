@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 
 import pytest
+from matplotlib import pyplot as plt
+from matplotlib.figure import Figure
 from PIL import Image
 
 from src.evaluation.metrics import (
@@ -71,6 +73,23 @@ def test_precision_recall_and_confusion_matrix_at_k_include_missing_errors():
     assert metrics.true_negative == 1
     assert metrics.precision == 0.5
     assert metrics.recall == pytest.approx(1 / 3)
+
+
+def test_metrics_at_k_reject_empty_ground_truth():
+    with pytest.raises(ValueError, match="ground_truth_ids không được rỗng"):
+        calculate_metrics_at_k([], set(), k=100)
+
+
+def test_metrics_at_k_accepts_empty_findings():
+    metrics = calculate_metrics_at_k([], {"ERR_A", "ERR_B"}, k=100)
+
+    assert metrics.reviewed_findings == 0
+    assert metrics.true_positive == 0
+    assert metrics.false_positive == 0
+    assert metrics.false_negative == 2
+    assert metrics.true_negative == 0
+    assert metrics.precision == 0.0
+    assert metrics.recall == 0.0
 
 
 def test_fixture_contract_and_evaluation_result():
@@ -162,3 +181,22 @@ def test_report_and_plot_are_created(tmp_path):
         assert image.format == "PNG"
         assert image.width > 1500
         assert image.height > 600
+
+
+def test_confusion_matrix_closes_figure_when_save_fails(tmp_path, monkeypatch):
+    metrics = calculate_metrics_at_k(
+        [{"injected_error_id": "ERR_A"}],
+        {"ERR_A"},
+        k=1,
+    )
+    figures_before = set(plt.get_fignums())
+
+    def fail_to_save(*args, **kwargs):
+        raise RuntimeError("simulated save failure")
+
+    monkeypatch.setattr(Figure, "savefig", fail_to_save)
+
+    with pytest.raises(RuntimeError, match="simulated save failure"):
+        plot_confusion_matrices([metrics], tmp_path / "confusion_matrix.png")
+
+    assert set(plt.get_fignums()) == figures_before

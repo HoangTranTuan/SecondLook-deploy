@@ -147,6 +147,13 @@ def calculate_metrics_at_k(
     Reviewing a top-K finding is the positive prediction. Each unique injected
     error is one actual positive. Ground-truth errors that have no finding are
     retained as false negatives so this recall matches :func:`calculate_recall_at_k`.
+
+    ``ground_truth_ids`` must be non-empty because Recall is undefined when
+    there are no actual positive examples. An empty findings list is valid and
+    produces zero Precision and zero Recall.
+
+    Raises:
+        ValueError: If ``k`` is not positive or ``ground_truth_ids`` is empty.
     """
 
     if k <= 0:
