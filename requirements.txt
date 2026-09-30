@@ -1,3 +1,5 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 # Core
 fastapi>=0.115.0
 uvicorn[standard]>=0.34.0
@@ -6,6 +8,10 @@ pydantic-settings>=2.7.0
 python-dotenv>=1.0.0
 pyyaml>=6.0.0
 pillow>=10.0.0
+
+# Deep Learning (PyTorch CPU)
+torch>=2.14.0
+torchvision>=0.29.0
 
 # QA Engine (YOLO reference + association)
 numpy>=1.26.0

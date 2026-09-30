@@ -4,7 +4,7 @@ inject:
 	python -m src.injector.main_injector --num-frames 5
 
 run:
-	uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+	uvicorn src.api.server:app --reload --host 0.0.0.0 --port 8000
 
 test:
 	pytest tests/ -v
