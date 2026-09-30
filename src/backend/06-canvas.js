@@ -47,10 +47,17 @@ function updateBoxEditStatus(statusText, badgeClass) {
 }
 
 function markFindingAsEdited() {
+  if (activeFinding) {
+    activeFinding.review_status = "edited";
+    if (activeFinding.original_box && activeFinding.original_box.length === 4) {
+      activeFinding.reviewer_edited_box = [...activeFinding.original_box];
+    }
+  }
   updateBoxEditStatus("Đã sửa", "edited");
   if (typeof updateMetaStatus === "function") updateMetaStatus("edited");
-  if (btnApproveEdit) {
-    btnApproveEdit.style.boxShadow = "0 0 0 3px rgba(21, 128, 61, 0.4)";
+  const targetBtn = btnConfirmLabel || btnSaveEdit;
+  if (targetBtn) {
+    targetBtn.classList.add("highlight");
   }
 }
 

@@ -30,6 +30,7 @@ const navReports = document.getElementById("nav-reports");
 const viewData = document.getElementById("view-data");
 const viewList = document.getElementById("view-list");
 const viewDetail = document.getElementById("view-detail");
+const viewReports = document.getElementById("view-reports");
 
 const cardsContainer = document.getElementById("cards-container");
 const btnBack = document.getElementById("btn-back");
@@ -64,11 +65,17 @@ const btnZoomFocus = document.getElementById("btn-zoom-focus");
 const btnZoomReset = document.getElementById("btn-zoom-reset");
 const zoomLevelBadge = document.getElementById("zoom-level-badge");
 
-// --- DOM Elements: Action Buttons ---
-const btnSendSuggestion = document.getElementById("btn-send-suggestion");
-const btnKeepOriginal = document.getElementById("btn-keep-original");
-const btnApproveEdit = document.getElementById("btn-approve-edit");
-const btnRejectEdit = document.getElementById("btn-reject-edit");
+// --- DOM Elements: Decision Action Buttons ---
+const btnUseYolo = document.getElementById("btn-use-yolo");
+const btnConfirmLabel = document.getElementById("btn-confirm-label");
+
+// Aliases for compatibility
+const btnSaveEdit = btnConfirmLabel;
+const btnKeepAnnotator = btnConfirmLabel;
+const btnSendSuggestion = btnUseYolo;
+const btnKeepOriginal = btnConfirmLabel;
+const btnApproveEdit = btnConfirmLabel;
+const btnRejectEdit = btnConfirmLabel;
 const toast = document.getElementById("toast");
 
 // --- DOM Elements: Data Management ---

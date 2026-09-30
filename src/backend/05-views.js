@@ -14,6 +14,7 @@ function switchView(target) {
   if (viewData) viewData.style.display = "none";
   if (viewList) viewList.style.display = "none";
   if (viewDetail) viewDetail.style.display = "none";
+  if (viewReports) viewReports.style.display = "none";
 
   if (target === "data") {
     if (navData) navData.classList.add("active");
@@ -31,12 +32,19 @@ function switchView(target) {
     } else if (findingsList.length > 0) {
       openDetail(findingsList[0]);
     }
+  } else if (target === "reports") {
+    if (navReports) navReports.classList.add("active");
+    if (viewReports) viewReports.style.display = "block";
+    if (typeof renderReportView === "function") {
+      renderReportView();
+    }
   }
 }
 
 if (navData) navData.addEventListener("click", () => switchView("data"));
 if (navAlerts) navAlerts.addEventListener("click", () => switchView("alerts"));
 if (navReview) navReview.addEventListener("click", () => switchView("review"));
+if (navReports) navReports.addEventListener("click", () => switchView("reports"));
 if (btnBack) btnBack.addEventListener("click", () => switchView("alerts"));
 
 // --- UI Rendering: Screen 1 List of Alerts ---
@@ -172,9 +180,12 @@ function updateMetaStatus(status) {
   if (!metaStatus) return;
   const map = {
     "pending": "Chờ duyệt",
-    "accepted": "Đã duyệt sửa",
-    "rejected": "Đã giữ nguyên",
-    "edited": "Đã chỉnh sửa"
+    "confirmed": "Đã xác nhận nhãn",
+    "annotator_kept": "Đã xác nhận nhãn",
+    "yolo_accepted": "Dùng nhãn YOLO",
+    "edited": "Đã xác nhận nhãn",
+    "accepted": "Dùng nhãn YOLO",
+    "rejected": "Đã xác nhận nhãn"
   };
   metaStatus.innerText = map[status] || status;
 }

@@ -60,6 +60,9 @@ class ReviewStatusEnum(str, Enum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     EDITED = "edited"
+    CONFIRMED = "confirmed"
+    ANNOTATOR_KEPT = "annotator_kept"
+    YOLO_ACCEPTED = "yolo_accepted"
 
 
 class ModuleScore(BaseModel):
@@ -499,16 +502,39 @@ class FindingsStore:
 
         finding.review_status = action.action
         finding.review_notes = action.notes
-        if action.edited_box is not None:
-            finding.reviewer_edited_box = action.edited_box
-            if len(action.edited_box) == 4:
-                finding.original_box = [float(v) for v in action.edited_box]
-            elif len(action.edited_box) == 0:
-                finding.original_box = None
-        if action.edited_class is not None:
-            finding.reviewer_edited_class = action.edited_class
-            if finding.details:
-                finding.details.original_class = action.edited_class
+
+        if action.action in (ReviewStatusEnum.YOLO_ACCEPTED, ReviewStatusEnum.ACCEPTED):
+            if finding.suggestion_box and len(finding.suggestion_box) == 4:
+                finding.original_box = [float(v) for v in finding.suggestion_box]
+                finding.reviewer_edited_box = [float(v) for v in finding.suggestion_box]
+            if finding.details and finding.details.reference_class:
+                finding.details.original_class = finding.details.reference_class
+                finding.reviewer_edited_class = finding.details.reference_class
+        elif action.action in (ReviewStatusEnum.CONFIRMED, ReviewStatusEnum.EDITED):
+            if action.edited_box is not None:
+                finding.reviewer_edited_box = action.edited_box
+                if len(action.edited_box) == 4:
+                    finding.original_box = [float(v) for v in action.edited_box]
+                elif len(action.edited_box) == 0:
+                    finding.original_box = None
+            if action.edited_class is not None:
+                finding.reviewer_edited_class = action.edited_class
+                if finding.details:
+                    finding.details.original_class = action.edited_class
+        elif action.action in (ReviewStatusEnum.ANNOTATOR_KEPT, ReviewStatusEnum.REJECTED):
+            finding.reviewer_edited_box = None
+            finding.reviewer_edited_class = None
+        else:
+            if action.edited_box is not None:
+                finding.reviewer_edited_box = action.edited_box
+                if len(action.edited_box) == 4:
+                    finding.original_box = [float(v) for v in action.edited_box]
+                elif len(action.edited_box) == 0:
+                    finding.original_box = None
+            if action.edited_class is not None:
+                finding.reviewer_edited_class = action.edited_class
+                if finding.details:
+                    finding.details.original_class = action.edited_class
 
         return finding
 
@@ -906,6 +932,107 @@ async def reset_dataset():
         "status": "success",
         "message": "Đã đặt lại dữ liệu về trạng thái trống (0 cảnh báo).",
         "total_findings": 0,
+    }
+
+
+@app.get("/api/export/annotator-json", tags=["Dataset"])
+async def export_annotator_json():
+    """
+    Export current reviewed findings into annotator.json format.
+    Includes execution time (year, month, day, hour, minute, second)
+    and summary metrics (edited files / total files).
+    """
+    from datetime import datetime
+
+    now = datetime.now()
+    execution_time = {
+        "day": now.day,
+        "month": now.month,
+        "year": now.year,
+        "hour": now.hour,
+        "minute": now.minute,
+        "second": now.second,
+        "formatted": now.strftime("%H:%M:%S ngày %d/%m/%Y"),
+        "iso": now.isoformat(),
+    }
+
+    class_to_id = {
+        "car": 0, "van": 1, "truck": 2, "pedestrian": 3,
+        "person_sitting": 4, "cyclist": 5, "tram": 6
+    }
+
+    all_frames = set()
+    edited_frames = set()
+    edited_labels_count = 0
+    labels = []
+
+    findings = store.dataset.findings if store.dataset else []
+    for idx, f in enumerate(findings):
+        fid = str(f.frame_id)
+        all_frames.add(fid)
+
+        status_val = f.review_status.value if hasattr(f.review_status, "value") else str(f.review_status)
+        is_edited = status_val == "edited" or bool(f.reviewer_edited_box) or bool(f.reviewer_edited_class)
+        if is_edited:
+            edited_frames.add(fid)
+            edited_labels_count += 1
+
+        # Quyết định box và class:
+        if status_val in ("confirmed", "edited") or bool(f.reviewer_edited_box):
+            # 1. Xác nhận nhãn (nguyên bản hoặc đã chỉnh sửa): lấy box và class cuối cùng
+            box = f.reviewer_edited_box if (f.reviewer_edited_box and len(f.reviewer_edited_box) == 4) else f.original_box
+            cls_name = f.reviewer_edited_class or (f.details.original_class if f.details else "Car")
+        elif status_val in ("yolo_accepted", "accepted"):
+            # 2. Dùng nhãn YOLO
+            box = f.suggestion_box if (f.suggestion_box and len(f.suggestion_box) == 4) else f.original_box
+            cls_name = (f.details.reference_class if f.details and f.details.reference_class else None) or (f.details.original_class if f.details else "Car")
+        elif status_val in ("annotator_kept", "rejected"):
+            # 3. Giữ nhãn annotator gốc
+            box = f.original_box
+            cls_name = f.details.original_class if f.details else "Car"
+        else:
+            # Mặc định
+            box = f.reviewer_edited_box if (f.reviewer_edited_box and len(f.reviewer_edited_box) == 4) else f.original_box
+            cls_name = f.reviewer_edited_class or (f.details.original_class if f.details else "Car")
+
+        if not box or len(box) != 4:
+            continue
+
+        cls_id = class_to_id.get(cls_name.lower(), 0)
+        obj_id = f"obj_{idx}"
+
+        labels.append({
+            "frame_id": fid.zfill(6),
+            "object_id": obj_id,
+            "review_status": status_val,
+            "box": {
+                "object_id": obj_id,
+                "class": cls_name,
+                "class_id": cls_id,
+                "bbox": [round(float(v)) for v in box],
+            }
+        })
+
+    total_files = len(all_frames)
+    edited_files = len(edited_frames)
+    ratio_pct = f"{(edited_files / total_files * 100):.1f}%" if total_files > 0 else "0.0%"
+
+    return {
+        "dataset": "KITTI_2D",
+        "split": "train",
+        "execution_time": execution_time,
+        "summary": {
+            "total_files": total_files,
+            "edited_files": edited_files,
+            "edited_files_ratio": f"{edited_files}/{total_files}",
+            "edited_files_percent": ratio_pct,
+            "total_labels": len(findings),
+            "edited_labels": edited_labels_count,
+        },
+        "total_labels": len(labels),
+        "total_frames": total_files,
+        "edited_frames_count": edited_files,
+        "labels": labels,
     }
 
 

@@ -97,11 +97,19 @@ async function submitReviewAction(findingId, action, notes, extraData = {}) {
     }
 
     updateBoxEditStatus("Đã lưu", "");
-    if (btnApproveEdit) {
-      btnApproveEdit.style.boxShadow = "none";
+    if (btnSaveEdit) {
+      btnSaveEdit.classList.remove("highlight");
     }
 
-    showToast(action === "accepted" ? "Đã gửi đề xuất thành công!" : (action === "edited" ? "Đã duyệt và lưu sửa đổi box & class!" : "Đã ghi nhận giữ nhãn gốc!"));
+    let msg = "Đã cập nhật quyết định duyệt!";
+    if (action === "confirmed" || action === "edited") {
+      msg = "Đã xác nhận nhãn cuối vào file JSON thành công!";
+    } else if (action === "yolo_accepted" || action === "accepted") {
+      msg = "Đã chọn: Dùng nhãn YOLO vào file JSON!";
+    } else if (action === "annotator_kept" || action === "rejected") {
+      msg = "Đã chọn: Giữ nhãn Annotator gốc vào file JSON!";
+    }
+    showToast(msg);
   } catch (err) {
     console.error("Lỗi gửi quyết định review:", err);
     showToast("Lỗi khi gửi duyệt: " + err.message);
