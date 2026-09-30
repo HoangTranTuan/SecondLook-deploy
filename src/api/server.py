@@ -33,6 +33,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 DEFAULT_FIXTURE_PATH = BASE_DIR / "tests" / "fixtures" / "qa_engine" / "sample_final_findings.json"
 WEIGHTS_PATH = BASE_DIR / "data" / "weights" / "kitti-yolov8m.pt"
 FRONTEND_DIR = BASE_DIR / "src" / "frontend"
+BACKEND_DIR = BASE_DIR / "src" / "backend"
 
 # Default findings path: start clean/empty unless specified by FINDINGS_PATH or running in pytest
 if "FINDINGS_PATH" in os.environ:
@@ -914,6 +915,9 @@ async def reset_dataset():
 
 FRONTEND_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
+
+BACKEND_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/backend", StaticFiles(directory=str(BACKEND_DIR)), name="backend")
 
 
 @app.get("/", include_in_schema=False)
