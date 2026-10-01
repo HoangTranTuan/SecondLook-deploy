@@ -37,5 +37,5 @@ USER appuser
 # Expose port (Render sẽ tự map)
 EXPOSE 8000
 
-# Chạy server và tự động nhận biến $PORT của Render (fallback 8000 nếu chạy local)
-CMD ["sh", "-c", "uvicorn src.api.server:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# Chạy tải dữ liệu từ Google Drive (nếu có cấu hình) và tự động nhận biến $PORT của Render
+CMD ["sh", "-c", "python scripts/download_gdrive.py && uvicorn src.api.server:app --host 0.0.0.0 --port ${PORT:-8000}"]
