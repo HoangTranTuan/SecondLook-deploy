@@ -14,13 +14,16 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Cài đặt thư viện đồ họa hệ thống cho OpenCV / YOLO và công cụ giải nén RAR/ZIP
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Bật non-free repo để cài official unrar (chuyên trị WinRAR RAR5) và các công cụ hệ thống
+RUN (sed -i 's/Components: main/Components: main non-free non-free-firmware/g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || sed -i 's/main/main non-free/g' /etc/apt/sources.list || true) \
+    && apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
     libglib2.0-0 \
     curl \
+    unrar \
     unar \
     p7zip-full \
+    unzip \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy virtual environment từ builder sang production

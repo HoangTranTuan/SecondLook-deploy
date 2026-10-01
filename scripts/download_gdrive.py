@@ -3,10 +3,10 @@
 scripts/download_gdrive.py
 
 Script tự động tải model weights và dataset từ Google Drive khi khởi động container trên Render.
-Hỗ trợ cả file .zip và .rar (RAR4/RAR5):
+Hỗ trợ cả file .zip và .rar (kể cả WinRAR Solid RAR5):
 - GDRIVE_WEIGHTS_URL : Link Google Drive của file trọng số YOLO (ví dụ kitti-yolov8m.pt)
 - GDRIVE_DATA_URL    : Link Google Drive của file nén dataset (.zip hoặc .rar)
-- MAX_IMAGES         : Giới hạn số lượng ảnh tối đa được giải nén (mặc định 30; đặt 0 để lấy hết)
+- MAX_IMAGES         : Giới hạn số lượng ảnh tối đa (mặc định 30; đặt 0 để giữ toàn bộ dataset)
 """
 
 import os
@@ -48,7 +48,6 @@ def download_from_gdrive(url_or_id: str, output_path: Path) -> bool:
 
     print(f"[*] Đang tải dữ liệu từ Google Drive (ID: {clean_id[:8]}...)...")
     try:
-        # Thử tải bằng id trước, nếu phiên bản gdown khác thì dùng url (không dùng fuzzy)
         try:
             res = gdown.download(id=clean_id, output=str(output_path), quiet=False)
         except TypeError:
@@ -75,152 +74,132 @@ def is_zip_file(file_path: Path) -> bool:
         return False
 
 
-def extract_with_unar(archive_path: Path, output_dir: Path) -> bool:
-    """Giải nén các định dạng RAR, 7Z, TAR bằng unar hoặc 7zz/7z."""
-    tool = None
-    for candidate in ["unar", "7zz", "7z", "unrar"]:
-        if shutil.which(candidate):
-            tool = candidate
-            break
-
-    if not tool:
-        print("[ERROR] Không tìm thấy công cụ giải nén RAR (unar / 7zz / 7z / unrar) trên hệ thống!", file=sys.stderr)
-        return False
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-    if tool == "unar":
-        cmd = ["unar", "-f", "-o", str(output_dir), str(archive_path)]
-    elif tool in ("7zz", "7z"):
-        cmd = [tool, "x", f"-o{output_dir}", "-y", str(archive_path)]
-    elif tool == "unrar":
-        cmd = ["unrar", "x", "-o+", str(archive_path), str(output_dir)]
-
-    print(f"[*] Đang giải nén tập tin bằng {tool}...")
-    try:
-        subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
-        return True
-    except subprocess.CalledProcessError as e:
-        print(f"[ERROR] Lỗi khi giải nén bằng {tool}: {e.stderr}", file=sys.stderr)
-        return False
-
-
-def extract_dataset_archive(archive_path: Path, dest_dir: Path, max_images: int = 30) -> None:
+def extract_archive_direct(archive_path: Path, kitti_dir: Path) -> bool:
     """
-    Hỗ trợ giải nén cả file .ZIP và .RAR.
-    Sau khi giải nén, chỉ giữ lại đúng MAX_IMAGES ảnh và các nhãn liên quan,
-    tự động cấu trúc chuẩn vào data/kitti_clean_split/{train,val}/{images,labels},
-    sau đó dọn dẹp toàn bộ dữ liệu thừa để tiết kiệm bộ nhớ đĩa Render.
+    Giải nén trực tiếp vào thư mục data, không qua thư mục trung gian /tmp
+    để không bị nhân đôi dung lượng ổ đĩa.
+    Hỗ trợ official unrar, 7z, unzip, unar, zipfile.
     """
-    print(f"[*] Bắt đầu kiểm tra và giải nén tập tin: {archive_path.name}...")
-    temp_extract_dir = Path("/tmp/raw_extracted")
-    if temp_extract_dir.exists():
-        shutil.rmtree(temp_extract_dir, ignore_errors=True)
-    temp_extract_dir.mkdir(parents=True, exist_ok=True)
+    kitti_dir.mkdir(parents=True, exist_ok=True)
+    data_dir = kitti_dir.parent
 
-    extracted = False
+    # 1. Nếu là file ZIP
     if is_zip_file(archive_path) or zipfile.is_zipfile(archive_path):
-        print("[*] Nhận diện định dạng: ZIP")
+        print("[*] Phát hiện định dạng ZIP.")
+        if shutil.which("unzip"):
+            print("[*] Đang giải nén ZIP bằng lệnh 'unzip'...")
+            # Kiểm tra cấu trúc zip
+            proc = subprocess.run(["unzip", "-l", str(archive_path)], capture_output=True, text=True)
+            first_lines = proc.stdout[:2000]
+            target = BASE_DIR if "data/" in first_lines else (data_dir if "kitti_clean_split/" in first_lines else kitti_dir)
+            cmd = ["unzip", "-q", "-o", str(archive_path), "-d", str(target)]
+            res = subprocess.run(cmd)
+            if res.returncode == 0:
+                return True
         try:
+            print("[*] Đang giải nén ZIP bằng python zipfile...")
             with zipfile.ZipFile(archive_path, "r") as zf:
-                zf.extractall(temp_extract_dir)
-            extracted = True
+                names = zf.namelist()[:10]
+                target = BASE_DIR if any(n.startswith("data/") for n in names) else (data_dir if any(n.startswith("kitti_clean_split/") for n in names) else kitti_dir)
+                zf.extractall(target)
+            return True
         except Exception as e:
-            print(f"[WARN] Không thể giải nén bằng zipfile ({e}), chuyển sang dùng unar/7z...", file=sys.stderr)
-            extracted = extract_with_unar(archive_path, temp_extract_dir)
-    else:
-        print("[*] Nhận diện định dạng: RAR (hoặc định dạng nén tương thích unar)")
-        extracted = extract_with_unar(archive_path, temp_extract_dir)
+            print(f"[WARN] Lỗi khi giải nén bằng zipfile: {e}", file=sys.stderr)
 
-    if not extracted:
-        print(f"[ERROR] Không thể giải nén file {archive_path}!", file=sys.stderr)
-        return
+    # 2. Nếu là file RAR (hoặc định dạng khác)
+    print("[*] Phát hiện định dạng RAR / Archive.")
 
-    # Quét toàn bộ ảnh có trong thư mục vừa giải nén
+    # Ưu tiên official unrar (chuyên trị Solid RAR5 của WinRAR)
+    if shutil.which("unrar"):
+        print("[*] Sử dụng official 'unrar' để giải nén trực tiếp...")
+        try:
+            list_proc = subprocess.run(["unrar", "lb", str(archive_path)], capture_output=True, text=True)
+            first_lines = list_proc.stdout[:2000]
+            target = BASE_DIR if "data/" in first_lines else (data_dir if "kitti_clean_split/" in first_lines else kitti_dir)
+            cmd = ["unrar", "x", "-o+", "-inul", str(archive_path), f"{target}/"]
+            res = subprocess.run(cmd)
+            if res.returncode == 0:
+                return True
+        except Exception as e:
+            print(f"[WARN] Lỗi khi chạy unrar: {e}", file=sys.stderr)
+
+    # Phương án 2: 7z
+    if shutil.which("7z") or shutil.which("7zz"):
+        tool = "7zz" if shutil.which("7zz") else "7z"
+        print(f"[*] Sử dụng '{tool}' để giải nén trực tiếp...")
+        try:
+            list_proc = subprocess.run([tool, "l", str(archive_path)], capture_output=True, text=True)
+            first_lines = list_proc.stdout[:2000]
+            target = BASE_DIR if "data/" in first_lines else (data_dir if "kitti_clean_split/" in first_lines else kitti_dir)
+            cmd = [tool, "x", "-y", "-bso0", "-bsp0", f"-o{target}", str(archive_path)]
+            res = subprocess.run(cmd)
+            if res.returncode == 0:
+                return True
+        except Exception as e:
+            print(f"[WARN] Lỗi khi chạy {tool}: {e}", file=sys.stderr)
+
+    # Phương án 3: unar (chạy ở chế độ im lặng -q và ép đè -f)
+    if shutil.which("unar"):
+        print("[*] Sử dụng 'unar' để giải nén trực tiếp...")
+        try:
+            cmd = ["unar", "-f", "-q", "-o", str(data_dir), str(archive_path)]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode == 0:
+                return True
+            print(f"[ERROR] unar output: {res.stdout or res.stderr}", file=sys.stderr)
+        except Exception as e:
+            print(f"[WARN] Lỗi khi chạy unar: {e}", file=sys.stderr)
+
+    return False
+
+
+def prune_dataset_if_needed(kitti_dir: Path, max_images: int = 30) -> None:
+    """
+    Sau khi giải nén toàn bộ vào storage, nếu MAX_IMAGES > 0,
+    giữ lại đúng MAX_IMAGES ảnh và xóa bớt các file còn lại để tiết kiệm ổ đĩa.
+    Nếu MAX_IMAGES <= 0: giữ nguyên toàn bộ dataset.
+    """
     image_exts = {".png", ".jpg", ".jpeg"}
     all_images = [
-        p for p in temp_extract_dir.rglob("*.*")
+        p for p in kitti_dir.rglob("*.*")
         if p.suffix.lower() in image_exts and not p.name.startswith(".") and "__MACOSX" not in p.parts
     ]
     all_images.sort(key=lambda p: p.name)
 
     total_images = len(all_images)
-    print(f"[*] Tổng số ảnh tìm thấy trong file nén: {total_images}")
+    print(f"[*] Tổng số ảnh trong storage sau giải nén: {total_images}")
 
-    if max_images > 0 and total_images > max_images:
-        selected_images = all_images[:max_images]
-        print(f"[*] Áp dụng giới hạn MAX_IMAGES={max_images}. Chỉ giữ lại {len(selected_images)}/{total_images} ảnh.")
-    else:
-        selected_images = all_images
-        print(f"[*] Lấy toàn bộ {len(selected_images)} ảnh.")
+    if max_images <= 0 or total_images <= max_images:
+        print(f"[OK] Giữ toàn bộ {total_images} ảnh trong storage.")
+        return
 
-    # Tạo trước cấu trúc chuẩn cho kitti_clean_split
-    train_img_dir = dest_dir / "train" / "images"
-    train_lbl_dir = dest_dir / "train" / "labels"
-    val_img_dir = dest_dir / "val" / "images"
-    val_lbl_dir = dest_dir / "val" / "labels"
+    print(f"[*] Áp dụng MAX_IMAGES={max_images}. Giữ lại {max_images} ảnh và dọn dẹp bớt các ảnh thừa...")
+    selected_images = set(all_images[:max_images])
+    selected_stems = {p.stem for p in selected_images}
+    selected_stems.update({p.stem.split("_")[0] for p in selected_images})
 
-    for d in (train_img_dir, train_lbl_dir, val_img_dir, val_lbl_dir):
-        d.mkdir(parents=True, exist_ok=True)
+    # Xóa ảnh thừa
+    deleted_imgs = 0
+    for img in all_images[max_images:]:
+        try:
+            img.unlink()
+            deleted_imgs += 1
+        except Exception:
+            pass
 
-    # Lập chỉ mục file nhãn .txt
-    all_labels = {
-        p.stem: p for p in temp_extract_dir.rglob("*.txt")
-        if not p.name.startswith(".") and "__MACOSX" not in p.parts
-    }
-    clean_labels = {
-        p.stem.split("_")[0]: p for p in temp_extract_dir.rglob("*.txt")
-        if not p.name.startswith(".") and "__MACOSX" not in p.parts
-    }
-
-    copied_images = 0
-    copied_labels = 0
-
-    for idx, img_path in enumerate(selected_images):
-        parts_lower = [part.lower() for part in img_path.parts]
-        if "val" in parts_lower or "valid" in parts_lower:
-            target_img_dir = val_img_dir
-            target_lbl_dir = val_lbl_dir
-        elif "train" in parts_lower:
-            target_img_dir = train_img_dir
-            target_lbl_dir = train_lbl_dir
-        else:
-            if idx % 5 == 0 and len(selected_images) > 4:
-                target_img_dir = val_img_dir
-                target_lbl_dir = val_lbl_dir
-            else:
-                target_img_dir = train_img_dir
-                target_lbl_dir = train_lbl_dir
-
-        dest_img = target_img_dir / img_path.name
-        shutil.copy2(img_path, dest_img)
-        copied_images += 1
-
-        stem = img_path.stem
+    # Xóa nhãn thừa
+    deleted_lbls = 0
+    for lbl in list(kitti_dir.rglob("*.txt")):
+        stem = lbl.stem
         clean_stem = stem.split("_")[0]
-        lbl_source = all_labels.get(stem) or clean_labels.get(clean_stem)
-        if lbl_source and lbl_source.exists():
-            dest_lbl = target_lbl_dir / f"{stem}.txt"
-            shutil.copy2(lbl_source, dest_lbl)
-            copied_labels += 1
-
-    # Copy các file cấu hình yaml/json nếu có
-    for cfg in temp_extract_dir.rglob("*.*"):
-        if cfg.suffix.lower() in {".yaml", ".yml", ".json"} and not cfg.name.startswith("."):
+        if stem not in selected_stems and clean_stem not in selected_stems and stem not in ("classes", "_classes", "labels"):
             try:
-                shutil.copy2(cfg, dest_dir / cfg.name)
+                lbl.unlink()
+                deleted_lbls += 1
             except Exception:
                 pass
 
-    print(f"[OK] Đã hoàn tất đưa {copied_images} ảnh và {copied_labels} nhãn vào {dest_dir}.")
-
-    # Xóa toàn bộ thư mục tạm và file nén để tiết kiệm đĩa cứng Render
-    shutil.rmtree(temp_extract_dir, ignore_errors=True)
-    try:
-        if archive_path.exists():
-            archive_path.unlink()
-            print("[*] Đã xóa file nén tạm thời để tiết kiệm bộ nhớ đĩa Render.")
-    except Exception as e:
-        print(f"[WARN] Không thể xóa file nén tạm: {e}", file=sys.stderr)
+    print(f"[OK] Đã giữ lại {max_images} ảnh và dọn dẹp thành công {deleted_imgs} ảnh thừa trong storage.")
 
 
 def main():
@@ -255,13 +234,26 @@ def main():
     if data_url:
         existing_images = list(kitti_dir.rglob("*.png")) + list(kitti_dir.rglob("*.jpg"))
         if len(existing_images) >= max_images and max_images > 0:
-            print(f"[INFO] Thư mục dataset đã có sẵn {len(existing_images)} ảnh (>= {max_images}), bỏ qua tải lại.")
+            print(f"[INFO] Storage đã có sẵn {len(existing_images)} ảnh (>= {max_images}), bỏ qua tải lại.")
         else:
             temp_archive = Path("/tmp/kitti_dataset.archive")
-            print(f"[INFO] Bắt đầu tải Dataset từ Google Drive (giới hạn MAX_IMAGES={max_images})...")
+            print(f"[INFO] Bắt đầu tải Dataset từ Google Drive về storage...")
             success = download_from_gdrive(data_url, temp_archive)
             if success:
-                extract_dataset_archive(temp_archive, kitti_dir, max_images=max_images)
+                print(f"[*] Đang tiến hành giải nén trực tiếp vào storage...")
+                extracted = extract_archive_direct(temp_archive, kitti_dir)
+                # XÓA NGAY FILE NÉN TẢI VỀ ĐỂ GIẢI PHÓNG DUNG LƯỢNG Ổ ĐĨA
+                try:
+                    if temp_archive.exists():
+                        temp_archive.unlink()
+                        print("[*] Đã xóa file nén tải về khỏi storage để giải phóng dung lượng đĩa.")
+                except Exception as e:
+                    print(f"[WARN] Không thể xóa file nén tạm: {e}", file=sys.stderr)
+
+                if extracted:
+                    prune_dataset_if_needed(kitti_dir, max_images=max_images)
+                else:
+                    print("[ERROR] Giải nén thất bại!", file=sys.stderr)
     else:
         print("[INFO] Biến GDRIVE_DATA_URL không được cung cấp. Bỏ qua tải dataset.")
 
@@ -272,4 +264,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
