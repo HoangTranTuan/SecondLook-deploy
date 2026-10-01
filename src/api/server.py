@@ -1047,8 +1047,8 @@ BACKEND_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/backend", StaticFiles(directory=str(BACKEND_DIR)), name="backend")
 
 
-@app.get("/", include_in_schema=False)
-@app.get("/dashboard", include_in_schema=False)
+@app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+@app.api_route("/dashboard", methods=["GET", "HEAD"], include_in_schema=False)
 async def serve_dashboard():
     index_file = FRONTEND_DIR / "index.html"
     if index_file.exists():

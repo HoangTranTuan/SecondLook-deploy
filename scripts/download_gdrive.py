@@ -46,7 +46,12 @@ def download_from_gdrive(url_or_id: str, output_path: Path) -> bool:
 
     print(f"[*] Đang tải dữ liệu từ Google Drive (ID: {clean_id[:8]}...)...")
     try:
-        res = gdown.download(url=url, output=str(output_path), quiet=False, fuzzy=True)
+        # Thử tải bằng id trước, nếu phiên bản gdown khác thì dùng url (không dùng fuzzy)
+        try:
+            res = gdown.download(id=clean_id, output=str(output_path), quiet=False)
+        except TypeError:
+            res = gdown.download(url=url, output=str(output_path), quiet=False)
+
         if res and output_path.exists() and output_path.stat().st_size > 0:
             file_mb = output_path.stat().st_size / (1024 * 1024)
             print(f"[OK] Đã tải thành công: {output_path.name} ({file_mb:.2f} MB)")
