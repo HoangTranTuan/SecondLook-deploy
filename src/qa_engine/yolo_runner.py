@@ -18,6 +18,84 @@ DEFAULT_ERROR_GROUND_TRUTH_PATH = Path(
 )
 
 
+def ensure_torchvision_compat() -> None:
+    """
+    Khắc phục lỗi 'RuntimeError: operator torchvision::nms does not exist' khi
+    torchvision và torch bị lệch phiên bản ABI hoặc thiếu C++ extension trên CPU.
+    Tự động đăng ký NMS thuần PyTorch vào torchvision để Ultralytics YOLOv8 chạy mượt mà.
+    """
+    import sys
+    import types
+
+    # 1. Kiểm tra xem torchvision hiện tại có import và chạy nms bình thường không
+    try:
+        import torchvision
+        import torchvision.ops
+        import torch
+        b = torch.tensor([[0.0, 0.0, 10.0, 10.0]])
+        s = torch.tensor([0.9])
+        _ = torchvision.ops.nms(b, s, 0.5)
+        return  # Hoạt động bình thường
+    except Exception:
+        pass
+
+    def pure_torch_nms(boxes, scores, iou_threshold: float):
+        import torch
+        if boxes.numel() == 0:
+            return torch.empty((0,), dtype=torch.int64, device=boxes.device)
+        x1 = boxes[:, 0]
+        y1 = boxes[:, 1]
+        x2 = boxes[:, 2]
+        y2 = boxes[:, 3]
+        areas = (x2 - x1).clamp(min=0) * (y2 - y1).clamp(min=0)
+        order = scores.argsort(descending=True)
+        keep = []
+        while order.numel() > 0:
+            i = order[0].item()
+            keep.append(i)
+            if order.numel() == 1:
+                break
+            xx1 = torch.maximum(x1[i], x1[order[1:]])
+            yy1 = torch.maximum(y1[i], y1[order[1:]])
+            xx2 = torch.minimum(x2[i], x2[order[1:]])
+            yy2 = torch.minimum(y2[i], y2[order[1:]])
+            w = torch.clamp(xx2 - xx1, min=0)
+            h = torch.clamp(yy2 - yy1, min=0)
+            inter = w * h
+            union = areas[i] + areas[order[1:]] - inter
+            ovr = torch.where(union > 0, inter / union, torch.zeros_like(inter))
+            ids = (ovr <= iou_threshold).nonzero().squeeze(1)
+            order = order[ids + 1]
+        return torch.tensor(keep, dtype=torch.int64, device=boxes.device)
+
+    # 2. Đăng ký operator vào PyTorch dispatcher nếu khả dụng
+    try:
+        import torch
+        import torch.library
+        lib = torch.library.Library("torchvision", "FRAGMENT")
+        lib.define("nms(Tensor dets, Tensor scores, float iou_threshold) -> Tensor")
+        lib.impl("nms", pure_torch_nms, "CPU")
+    except Exception:
+        pass
+
+    # 3. Tạo mock torchvision module trong sys.modules để ultralytics warmup và nms không bị crash
+    tv_mod = types.ModuleType("torchvision")
+    tv_mod.__version__ = "0.19.0+cpu"
+    tv_ops = types.ModuleType("torchvision.ops")
+    tv_ops.nms = pure_torch_nms
+    tv_mod.ops = tv_ops
+    tv_mod.transforms = types.ModuleType("torchvision.transforms")
+    tv_mod.io = types.ModuleType("torchvision.io")
+
+    sys.modules["torchvision"] = tv_mod
+    sys.modules["torchvision.ops"] = tv_ops
+    sys.modules["torchvision.transforms"] = tv_mod.transforms
+    sys.modules["torchvision.io"] = tv_mod.io
+
+
+ensure_torchvision_compat()
+
+
 def load_class_names(
     config_names: dict[int, str],
     data_yaml: Path | None,
@@ -81,6 +159,7 @@ class YOLOReferenceRunner:
         if image_size <= 0:
             raise ValueError("image_size phải lớn hơn 0.")
 
+        ensure_torchvision_compat()
         from ultralytics import YOLO
 
         self.model = YOLO(str(weights))

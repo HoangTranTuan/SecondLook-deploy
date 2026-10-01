@@ -11,24 +11,31 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Copy installed packages from builder
-COPY --from=builder /root/.local /root/.local
-ENV PATH=/root/.local/bin:$PATH
+# Cài đặt thư viện đồ họa hệ thống cho OpenCV / YOLO
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
 
-# Security: run as non-root user
+# Copy packages đã cài từ builder
+COPY --from=builder /root/.local /root/.local
+ENV PATH=/root/.local/bin:$PATH \
+    PYTHONUNBUFFERED=1
+
+# Tạo user không phải root để đảm bảo an toàn
 RUN useradd -m appuser
 
-# Copy application code
+# Copy mã nguồn
 COPY . .
 
-# Create data directory with correct ownership
+# Phân quyền thư mục
 RUN mkdir -p /app/data && chown -R appuser:appuser /app
 
 USER appuser
 
+# Expose port (Render sẽ tự map)
 EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
-
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Chạy server và tự động nhận biến $PORT của Render (fallback 8000 nếu chạy local)
+CMD ["sh", "-c", "uvicorn src.api.server:app --host 0.0.0.0 --port ${PORT:-8000}"]

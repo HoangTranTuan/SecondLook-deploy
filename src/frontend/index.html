@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SecondLook — Dashboard</title>
+  <style>
+    /* -------------------------------------------------------------
+       CSS Reset & Typography
+       ------------------------------------------------------------- */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* -------------------------------------------------------------
+       Top Navigation Bar
+       ------------------------------------------------------------- */
+    .top-header {
+      background-color: #1e293b;
+      color: #ffffff;
+      height: 56px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .brand-title {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: #ffffff;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-size: 14px;
+      color: #f1f5f9;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .user-avatar-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+    }
+
+    .chevron-down {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+    }
+
+    /* -------------------------------------------------------------
+       App Layout: Sidebar + Main Content Area
+       ------------------------------------------------------------- */
+    .app-body {
+      display: flex;
+      flex: 1;
+      height: calc(100vh - 56px);
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 190px;
+      background-color: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      padding: 24px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 9999px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #475569;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+      border: 1.5px solid transparent;
+      user-select: none;
+    }
+
+    .nav-item svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 2;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    .nav-item:hover:not(.active) {
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    .nav-item.active {
+      background-color: #f0fdf9;
+      border-color: #0d9488;
+      color: #0f766e;
+      font-weight: 600;
+    }
+
+    .nav-item.active svg {
+      stroke: #0d9488;
+    }
+
+    /* Main Content Container */
+    .main-content {
+      flex: 1;
+      padding: 28px 36px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* -------------------------------------------------------------
+       Screen 1: Alert List (Cảnh báo cần xem)
+       ------------------------------------------------------------- */
+    #view-list {
+      max-width: 860px;
+      width: 100%;
+    }
+
+    .list-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+
+    .page-title {
+      font-size: 26px;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: -0.4px;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 9999px;
+      padding: 7px 16px;
+      width: 220px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+
+    .search-box svg {
+      width: 16px;
+      height: 16px;
+      stroke: #94a3b8;
+      margin-right: 8px;
+      fill: none;
+      stroke-width: 2;
+    }
+
+    .search-input {
+      border: none;
+      outline: none;
+      font-size: 13.5px;
+      color: #0f172a;
+      width: 100%;
+      background: transparent;
+    }
+
+    .search-input::placeholder {
+      color: #94a3b8;
+    }
+
+    /* Filter Tabs */
+    .filter-tabs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 7px 18px;
+      border-radius: 9999px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background-color: #ffffff;
+      color: #334155;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .filter-btn:hover:not(.active) {
+      background-color: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .filter-btn.active {
+      background-color: #0d9488;
+      border-color: #0d9488;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    /* Findings Cards List */
+    .cards-container {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .finding-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .finding-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+      transform: translateY(-1px);
+    }
+
+    .finding-card.active-selected {
+      border: 1.5px solid #0d9488;
+      box-shadow: 0 0 0 1px #0d9488, 0 4px 12px rgba(13, 148, 136, 0.1);
+    }
+
+    .card-thumbnail {
+      width: 140px;
+      height: 80px;
+      border-radius: 8px;
+      object-fit: cover;
+      background-color: #334155;
+      flex-shrink: 0;
+      margin-right: 20px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .card-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .card-id {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .card-type {
+      font-size: 14px;
+      color: #475569;
+    }
+
+    .card-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* Priority Badges */
+    .priority-badge {
+      display: inline-block;
+      padding: 4px 16px;
+      border-radius: 9999px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .priority-badge.cao {
+      background-color: #ffedd5;
+      color: #ea580c;
+    }
+
+    .priority-badge.vua {
+      background-color: #fef3c7;
+      color: #d97706;
+    }
+
+    .priority-badge.thap {
+      background-color: #f1f5f9;
+      color: #64748b;
+    }
+
+    .chevron-right-icon {
+      width: 18px;
+      height: 18px;
+      stroke: #94a3b8;
+      stroke-width: 2.2;
+      fill: none;
+    }
+
+    /* -------------------------------------------------------------
+       Screen 2: Inspection Detail (Kiểm tra nhãn #ID)
+       ------------------------------------------------------------- */
+    #view-detail {
+      width: 100%;
+      max-width: 1100px;
+      display: none; /* toggled via JS */
+    }
+
+    .detail-header-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .back-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #0f172a;
+      padding: 4px;
+      border-radius: 6px;
+    }
+
+    .back-btn:hover {
+      background-color: #e2e8f0;
+    }
+
+    .back-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      stroke-width: 2.4;
+      fill: none;
+    }
+
+    .detail-title {
+      font-size: 23px;
+      font-weight: 700;
+      color: #0f172a;
+      letter-spacing: -0.3px;
+    }
+
+    /* 2-Column Grid Layout */
+    .detail-grid {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 22px;
+      align-items: start;
+    }
+
+    /* Left Column: Visualizer Canvas + Controls */
+    .visualizer-column {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .canvas-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      position: relative;
+    }
+
+    /* Canvas Zoom Toolbar */
+    /* Canvas Toolbar & Annotation Edit Tools */
+    .canvas-toolbar {
+      padding: 8px 14px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      height: 22px;
+      background-color: #cbd5e1;
+      margin: 0 4px;
+    }
+
+    .tool-btn {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      color: #334155;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .tool-btn:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+
+    .tool-btn:active {
+      transform: scale(0.97);
+    }
+
+    .tool-btn.active {
+      background: #fef2f2;
+      border-color: #ef4444;
+      color: #b91c1c;
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+    }
+
+    .tool-btn-danger:hover {
+      background: #fef2f2;
+      border-color: #f87171;
+      color: #dc2626;
+    }
+
+    .toolbar-status-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      background: #f1f5f9;
+      color: #64748b;
+      border: 1px solid #e2e8f0;
+      user-select: none;
+    }
+
+    .toolbar-status-badge.edited {
+      background: #fef3c7;
+      color: #b45309;
+      border-color: #fde68a;
+    }
+
+    .toolbar-status-badge.created {
+      background: #dcfce7;
+      color: #15803d;
+      border-color: #bbf7d0;
+    }
+
+    .toolbar-status-badge.deleted {
+      background: #fee2e2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    .zoom-btn {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    .zoom-btn:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+
+    .zoom-btn:active {
+      transform: scale(0.97);
+    }
+
+    .zoom-level-badge {
+      display: inline-block;
+      min-width: 50px;
+      text-align: center;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f766e;
+      background: #ccfbf1;
+      padding: 5px 8px;
+      border-radius: 6px;
+      user-select: none;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      background-color: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    #visualizer-canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 460px;
+      object-fit: contain;
+      cursor: default;
+      user-select: none;
+    }
+
+    #visualizer-canvas.can-pan {
+      cursor: grab;
+    }
+
+    #visualizer-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    /* Legend Box */
+    .legend-bar {
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      background: #ffffff;
+      border-top: 1px solid #f1f5f9;
+      font-size: 14px;
+      font-weight: 500;
+      color: #1e293b;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Legend Icons */
+    .legend-dashed-box {
+      width: 28px;
+      height: 18px;
+      border: 2.5px solid #ef4444; /* Màu đỏ Annotator nét liền */
+      background: rgba(239, 68, 68, 0.15);
+      border-radius: 3px;
+    }
+
+    .legend-solid-box {
+      width: 28px;
+      height: 18px;
+      border: 2.5px dashed #22c55e; /* Màu xanh YOLO nét đứt */
+      background: rgba(34, 197, 94, 0.15);
+      border-radius: 3px;
+    }
+
+    /* Decision Action Card & 3 Decision Buttons */
+    .review-decision-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      flex-wrap: wrap;
+    }
+
+    .decision-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .decision-buttons-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-decision {
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s ease;
+      user-select: none;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    .btn-decision:active {
+      transform: scale(0.98);
+    }
+
+    .btn-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* 1. Giữ nhãn annotator (Đỏ) */
+    .btn-keep-annotator {
+      background-color: #fef2f2;
+      color: #b91c1c;
+      border: 1px solid #fecaca;
+    }
+    .btn-keep-annotator:hover {
+      background-color: #fee2e2;
+      border-color: #ef4444;
+      color: #991b1b;
+    }
+    .btn-keep-annotator .dot-red {
+      background-color: #ef4444;
+    }
+
+    /* 2. Dùng nhãn YOLO (Xanh lá) */
+    .btn-use-yolo {
+      background-color: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+    .btn-use-yolo:hover {
+      background-color: #dcfce7;
+      border-color: #22c55e;
+      color: #166534;
+    }
+    .btn-use-yolo .dot-green {
+      background-color: #22c55e;
+    }
+
+    /* 2. Xác nhận nhãn (Gộp giữ annotator & chỉnh sửa - Xanh dương) */
+    .btn-confirm-label,
+    .btn-save-edit {
+      background-color: #f0f9ff;
+      color: #0369a1;
+      border: 1px solid #bae6fd;
+    }
+    .btn-confirm-label:hover,
+    .btn-save-edit:hover {
+      background-color: #e0f2fe;
+      border-color: #0284c7;
+      color: #075985;
+    }
+    .btn-confirm-label .dot-blue,
+    .btn-save-edit .dot-blue {
+      background-color: #0284c7;
+    }
+    .btn-confirm-label.highlight,
+    .btn-save-edit.highlight {
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.35);
+      border-color: #0284c7;
+    }
+
+    /* Right Column: Information Panel */
+    .info-column-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .info-badges-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge-error-type {
+      background-color: #ffedd5;
+      color: #ea580c;
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .badge-priority-tag {
+      background-color: #ffedd5;
+      color: #ea580c;
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .info-description-text {
+      font-size: 14px;
+      color: #334155;
+      line-height: 1.5;
+    }
+
+    .mini-thumbnail-box {
+      width: 100%;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      margin-top: 4px;
+      background: #1e293b;
+    }
+
+    .mini-thumbnail-box img {
+      width: 100%;
+      height: 140px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .meta-details {
+      margin-top: 8px;
+      padding-top: 12px;
+      border-top: 1px solid #f1f5f9;
+      font-size: 13px;
+      color: #64748b;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .meta-row strong {
+      color: #1e293b;
+    }
+
+    /* -------------------------------------------------------------
+       Screen 3: Data Management & JSON Upload (Dữ liệu)
+       ------------------------------------------------------------- */
+    #view-data {
+      width: 100%;
+      max-width: 900px;
+      display: none;
+    }
+
+    .dataset-info-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 22px 26px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .dataset-card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dataset-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .stat-label {
+      font-size: 12.5px;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .stat-tag {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .dataset-path-note {
+      font-size: 13px;
+      color: #64748b;
+      background: #f1f5f9;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-family: monospace;
+    }
+
+    /* Upload Dropzone */
+    .upload-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 24px 26px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 16px;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: #0d9488;
+      background-color: #f0fdf9;
+    }
+
+    .dropzone-icon {
+      width: 44px;
+      height: 44px;
+      stroke: #0d9488;
+      stroke-width: 1.8;
+      margin-bottom: 12px;
+      fill: none;
+    }
+
+    .dropzone-text {
+      font-size: 15px;
+      font-weight: 600;
+      color: #1e293b;
+      margin-bottom: 6px;
+    }
+
+    .dropzone-subtext {
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    .selected-file-info {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      background: #f1f5f9;
+      padding: 10px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: #0f172a;
+    }
+
+    .btn-upload-json {
+      background-color: #0d9488;
+      color: #ffffff;
+      border: none;
+      padding: 11px 24px;
+      border-radius: 8px;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      width: 100%;
+    }
+
+    .btn-upload-json:hover {
+      background-color: #0f766e;
+    }
+
+    .btn-upload-json:disabled {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 28px;
+      background-color: #0f172a;
+      color: #ffffff;
+      padding: 12px 22px;
+      border-radius: 8px;
+      font-size: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+      z-index: 100;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* -------------------------------------------------------------
+       YOLO Circular Progress Modal Overlay
+       ------------------------------------------------------------- */
+    .yolo-progress-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease-out;
+    }
+
+    .yolo-progress-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .yolo-progress-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 38px 42px;
+      width: 90%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);
+      border: 1px solid #e2e8f0;
+      transform: scale(0.95);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .yolo-progress-overlay.show .yolo-progress-card {
+      transform: scale(1);
+    }
+
+    .circle-progress-wrapper {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      margin-bottom: 22px;
+    }
+
+    .circle-svg {
+      width: 148px;
+      height: 148px;
+      transform: rotate(-90deg);
+    }
+
+    .circle-bg {
+      fill: none;
+      stroke: #e2e8f0;
+      stroke-width: 11;
+    }
+
+    .circle-bar {
+      fill: none;
+      stroke: #0d9488;
+      stroke-width: 11;
+      stroke-linecap: round;
+      stroke-dasharray: 364.42;
+      stroke-dashoffset: 364.42;
+      transition: stroke-dashoffset 0.15s linear;
+    }
+
+    .circle-center-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+    }
+
+    .circle-percent-unit {
+      font-size: 18px;
+      font-weight: 700;
+      color: #0d9488;
+      margin-left: 2px;
+    }
+
+    .progress-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+
+    .progress-desc {
+      font-size: 13.5px;
+      color: #64748b;
+      line-height: 1.5;
+      min-height: 42px;
+      max-width: 340px;
+    }
+
+    .progress-pulse-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: #0d9488;
+      margin-right: 6px;
+      animation: pulseDot 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(0.8); opacity: 0.5; }
+      50% { transform: scale(1.3); opacity: 1; }
+    }
+
+    /* -------------------------------------------------------------
+       Class Selector Modal & Autocomplete (configs/kitti_class_names.yaml)
+       ------------------------------------------------------------- */
+    .class-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      padding: 16px;
+    }
+
+    .class-modal-card {
+      background: #ffffff;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 520px;
+      box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.35);
+      border: 1px solid #e2e8f0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      animation: modalFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.96) translateY(-8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .class-modal-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #fafafa;
+    }
+
+    .class-modal-close {
+      background: transparent;
+      border: none;
+      font-size: 24px;
+      line-height: 1;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .class-modal-close:hover {
+      color: #0f172a;
+      background: #e2e8f0;
+    }
+
+    .class-modal-body {
+      padding: 20px 22px;
+    }
+
+    .class-input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .class-input-icon {
+      position: absolute;
+      left: 14px;
+      color: #64748b;
+      pointer-events: none;
+    }
+
+    .class-search-input {
+      width: 100%;
+      padding: 11px 40px 11px 42px;
+      font-size: 15px;
+      border: 2px solid #0d9488;
+      border-radius: 10px;
+      outline: none;
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 500;
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+      transition: all 0.15s ease;
+    }
+
+    .class-search-input:focus {
+      border-color: #0f766e;
+      box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.25);
+    }
+
+    .class-clear-btn {
+      position: absolute;
+      right: 12px;
+      background: transparent;
+      border: none;
+      font-size: 18px;
+      color: #94a3b8;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    .class-section-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      margin-bottom: 8px;
+    }
+
+    .class-chips-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .class-chip {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.12s ease;
+      user-select: none;
+    }
+
+    .class-chip:hover {
+      background: #e2e8f0;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
+
+    .class-chip.selected {
+      background: #0d9488;
+      border-color: #0d9488;
+      color: #ffffff;
+    }
+
+    .class-chip .chip-num {
+      background: rgba(0,0,0,0.08);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .class-chip.selected .chip-num {
+      background: rgba(255,255,255,0.25);
+    }
+
+    .class-suggestions-list {
+      max-height: 180px;
+      overflow-y: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #fafafa;
+    }
+
+    .class-suggestion-item {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      transition: background 0.12s ease;
+    }
+
+    .class-suggestion-item:last-child {
+      border-bottom: none;
+    }
+
+    .class-suggestion-item:hover, .class-suggestion-item.highlighted {
+      background: #f0fdf9;
+    }
+
+    .class-suggestion-item.selected {
+      background: #ccfbf1;
+    }
+
+    .sug-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sug-id-badge {
+      display: inline-block;
+      min-width: 26px;
+      text-align: center;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-family: monospace;
+    }
+
+    .class-suggestion-item.selected .sug-id-badge {
+      background: #0d9488;
+      color: #ffffff;
+    }
+
+    .sug-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+
+    .sug-match-highlight {
+      background: #fef08a;
+      color: #854d0e;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+
+    .class-selected-preview {
+      margin-top: 14px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 10px 14px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      color: #64748b;
+    }
+
+    .class-preview-badge {
+      font-weight: 700;
+      color: #0d9488;
+      font-size: 14px;
+    }
+
+    .class-modal-footer {
+      padding: 14px 22px;
+      border-top: 1px solid #f1f5f9;
+      background: #fafafa;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-modal-cancel {
+      padding: 9px 18px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #475569;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-modal-cancel:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .btn-modal-confirm {
+      padding: 9px 20px;
+      background: #0d9488;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-modal-confirm:hover:not(:disabled) {
+      background: #0f766e;
+    }
+
+    .btn-modal-confirm:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    .btn-change-class {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #0d9488;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-change-class:hover {
+      background: #e2e8f0;
+      border-color: #0d9488;
+    }
+
+    /* -------------------------------------------------------------
+       Screen 3: Report & JSON Export View Styles
+       ------------------------------------------------------------- */
+    #view-reports {
+      max-width: 1040px;
+      width: 100%;
+    }
+
+    .report-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .report-stat-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px 22px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .report-stat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .report-stat-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .report-stat-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 9999px;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .report-stat-badge.teal {
+      background: #ccfbf1;
+      color: #0f766e;
+    }
+
+    .report-stat-value {
+      font-size: 26px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.5px;
+      margin-bottom: 10px;
+    }
+
+    .report-progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #f1f5f9;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .report-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0d9488 0%, #14b8a6 100%);
+      border-radius: 9999px;
+      transition: width 0.4s ease;
+      width: 0%;
+    }
+
+    .report-actions-bar {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 18px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      flex-wrap: wrap;
+    }
+
+    .btn-download-json {
+      background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+      color: #ffffff;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 6px -1px rgba(13, 148, 136, 0.25);
+      transition: all 0.15s ease;
+    }
+
+    .btn-download-json:hover {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 12px -2px rgba(13, 148, 136, 0.35);
+    }
+
+    .btn-download-json:active {
+      transform: translateY(0);
+    }
+
+    .btn-refresh-report {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-refresh-report:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .report-card-section {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+
+    .report-card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .report-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      margin-top: 10px;
+    }
+
+    .report-table th {
+      text-align: left;
+      padding: 10px 14px;
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 600;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .report-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #1e293b;
+    }
+
+    .report-frame-badge {
+      font-family: monospace;
+      font-weight: 700;
+      background: #f1f5f9;
+      padding: 2px 7px;
+      border-radius: 4px;
+      color: #0f172a;
+    }
+
+    .report-type-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .report-status-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .report-status-tag.edited {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .report-json-preview {
+      background: #0f172a;
+      color: #38bdf8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.5;
+      padding: 16px 20px;
+      border-radius: 8px;
+      overflow-x: auto;
+      max-height: 280px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =============================================================
+       Top Header
+       ============================================================= -->
+  <header class="top-header">
+    <div class="brand-title">Label Guardian</div>
+    <div class="user-profile">
+      <div class="user-avatar-circle">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+      </div>
+      <span>Kỹ sư duyệt</span>
+      <svg class="chevron-down" viewBox="0 0 24 24">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+    </div>
+  </header>
+
+  <!-- =============================================================
+       App Body: Sidebar + Dynamic Main Views
+       ============================================================= -->
+  <div class="app-body">
+
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <a class="nav-item" id="nav-data">
+        <!-- Database icon -->
+        <svg viewBox="0 0 24 24">
+          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+          <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+          <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+        </svg>
+        <span>Dữ liệu</span>
+      </a>
+
+      <a class="nav-item active" id="nav-alerts">
+        <!-- Warning alert icon -->
+        <svg viewBox="0 0 24 24">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+          <line x1="12" y1="9" x2="12" y2="13"></line>
+          <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span>Cảnh báo</span>
+      </a>
+
+      <a class="nav-item" id="nav-review">
+        <!-- Picture frame icon -->
+        <svg viewBox="0 0 24 24">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+          <polyline points="21 15 16 10 5 21"></polyline>
+        </svg>
+        <span>Xem & duyệt</span>
+      </a>
+
+      <a class="nav-item" id="nav-reports">
+        <!-- Chart bar icon -->
+        <svg viewBox="0 0 24 24">
+          <line x1="18" y1="20" x2="18" y2="10"></line>
+          <line x1="12" y1="20" x2="12" y2="4"></line>
+          <line x1="6" y1="20" x2="6" y2="14"></line>
+        </svg>
+        <span>Báo cáo</span>
+      </a>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+
+      <!-- =========================================================
+           SCREEN 0: Data Management & JSON Upload (Dữ liệu)
+           ========================================================= -->
+      <section id="view-data">
+        <h1 class="page-title" style="margin-bottom: 20px;">Quản lý dữ liệu & Nạp JSON</h1>
+
+        <!-- KITTI Dataset Status Card -->
+        <div class="dataset-info-card">
+          <div class="dataset-card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
+              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+            </svg>
+            Dataset KITTI Clean Split
+          </div>
+
+          <div class="dataset-stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">Tập Train</div>
+              <div class="stat-value" id="train-images-count">3,712 ảnh</div>
+              <span class="stat-tag" id="train-status-badge">Sẵn sàng (3,712 labels)</span>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">Tập Validation</div>
+              <div class="stat-value" id="val-images-count">3,769 ảnh</div>
+              <span class="stat-tag" id="val-status-badge">Sẵn sàng (3,769 labels)</span>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">File phát hiện lỗi đang mở</div>
+              <div class="stat-value" style="font-size: 16px; word-break: break-all;" id="active-filename">sample_final_findings.json</div>
+              <span class="stat-tag" id="active-findings-count" style="background:#e0f2fe; color:#0369a1;">7 findings</span>
+            </div>
+          </div>
+
+          <div class="dataset-path-note">
+            Thư mục ảnh & nhãn: <strong>data/kitti_clean_split/</strong> (Tự động liên kết khi hiển thị hình ảnh & bounding box)
+          </div>
+        </div>
+
+        <!-- JSON File Upload Card -->
+        <div class="upload-card">
+          <h2 style="font-size: 17px; font-weight: 700; margin-bottom: 12px; color: #0f172a;">Tải file JSON vào hệ thống</h2>
+          <p style="font-size: 13.5px; color: #64748b; margin-bottom: 18px;">
+            Hỗ trợ nạp các file kết quả QA: <code>final_findings.json</code>, <code>annotator.json</code> hoặc <code>error_ground_truth.json</code>.
+          </p>
+
+          <!-- Dropzone -->
+          <div class="dropzone" id="dropzone">
+            <svg class="dropzone-icon" viewBox="0 0 24 24">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <div class="dropzone-text">Kéo & thả file .json vào đây, hoặc click để chọn file</div>
+            <div class="dropzone-subtext">Định dạng file: JSON (tối đa 50MB)</div>
+            <input type="file" id="json-file-input" accept=".json" style="display: none;">
+          </div>
+
+          <div class="selected-file-info" id="selected-file-info">
+            <span id="selected-file-name">Tên file: —</span>
+            <span id="selected-file-size" style="color: #64748b;">—</span>
+          </div>
+
+          <div style="display: flex; gap: 12px; margin-top: 14px;">
+            <button class="btn-upload-json" id="btn-upload-submit" style="flex: 2;" disabled>🚀 Nạp file & Chạy mô hình YOLO phân tích</button>
+            <button id="btn-reset-dataset" type="button" style="flex: 1; padding: 12px 18px; background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 9px; font-weight: 600; cursor: pointer; font-size: 14px;">
+              🗑️ Đặt lại (0 cảnh báo)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 1: Alert List (Cảnh báo cần xem)
+           ========================================================= -->
+      <section id="view-list">
+        <div class="list-header-row">
+          <h1 class="page-title">Cảnh báo cần xem</h1>
+          <div class="search-box">
+            <svg viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="search-input" class="search-input" placeholder="Tìm kiếm">
+          </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs">
+          <button class="filter-btn active" data-filter="all">Tất cả</button>
+          <button class="filter-btn" data-filter="box_perturbation">Box lệch</button>
+          <button class="filter-btn" data-filter="class_mutation">Sai lớp</button>
+          <button class="filter-btn" data-filter="missing_box">Thiếu vật thể</button>
+          <button class="filter-btn" data-filter="spurious_box">Box thừa</button>
+        </div>
+
+        <!-- Finding Cards Container -->
+        <div class="cards-container" id="cards-container">
+          <!-- Cards injected via JavaScript -->
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 2: Detail Inspection (Kiểm tra nhãn #ID)
+           ========================================================= -->
+      <section id="view-detail">
+        <div class="detail-header-row">
+          <button class="back-btn" id="btn-back" title="Quay lại danh sách cảnh báo">
+            <svg viewBox="0 0 24 24">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <h1 class="detail-title" id="detail-heading">Kiểm tra nhãn #000142</h1>
+        </div>
+
+        <!-- Two Column Grid -->
+        <div class="detail-grid">
+
+          <!-- Left Column: Canvas + Actions -->
+          <div class="visualizer-column">
+            <div class="canvas-card">
+              <!-- Zoom & Annotation Edit Toolbar -->
+              <div class="canvas-toolbar">
+                <!-- Group 1: Annotator Box Editing Tools -->
+                <div class="toolbar-group">
+                  <span style="font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px;">Box Annotator:</span>
+                  
+                  <button class="tool-btn active" id="btn-tool-select" title="Chế độ chọn: Kéo thả box để di chuyển, kéo 8 điểm điều khiển để đổi kích thước">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3l7 18 3-7 7-3L3 3z"></path></svg>
+                    <span>Di chuyển & Sửa</span>
+                  </button>
+
+                  <button class="tool-btn" id="btn-tool-draw" title="Chế độ vẽ: Kéo thả chuột trên ảnh để tạo box mới">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                    <span>Vẽ box</span>
+                  </button>
+
+                  <button class="tool-btn tool-btn-danger" id="btn-tool-delete" title="Xóa khung nhãn Annotator (phím Delete)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                    <span>Xóa box</span>
+                  </button>
+
+                  <button class="tool-btn" id="btn-tool-revert" title="Khôi phục lại vị trí box gốc ban đầu">
+                    ↺ Khôi phục
+                  </button>
+
+                  <span class="toolbar-status-badge" id="box-edit-status">Gốc</span>
+                </div>
+
+                <div class="toolbar-divider"></div>
+
+                <!-- Group 2: Zoom & Pan Controls -->
+                <div class="toolbar-group">
+                  <button class="zoom-btn" id="btn-zoom-out" title="Thu nhỏ (hoặc cuộn chuột xuống)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </button>
+                  <span class="zoom-level-badge" id="zoom-level-badge">100%</span>
+                  <button class="zoom-btn" id="btn-zoom-in" title="Phóng to (hoặc cuộn chuột lên)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                  </button>
+                  <button class="zoom-btn" id="btn-zoom-focus" title="Phóng to ngay vào vị trí box lỗi">
+                    🎯 Tiêu điểm
+                  </button>
+                  <button class="zoom-btn" id="btn-zoom-reset" title="Khôi phục kích thước 100%">
+                    ↺ 100%
+                  </button>
+                </div>
+              </div>
+
+              <div class="canvas-wrapper">
+                <canvas id="visualizer-canvas"></canvas>
+              </div>
+
+              <!-- Legend below canvas -->
+              <div class="legend-bar">
+                <div class="legend-item">
+                  <div class="legend-dashed-box"></div>
+                  <span>Nhãn annotator (Đỏ)</span>
+                </div>
+                <div class="legend-item">
+                  <div class="legend-solid-box"></div>
+                  <span>Dự đoán YOLO (Xanh)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Decision Action Card: 2 Nút Quyết định -->
+            <div class="review-decision-card">
+              <div class="decision-label">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <span>Quyết định duyệt:</span>
+              </div>
+              <div class="decision-buttons-group">
+                <!-- 1. Dùng nhãn YOLO -->
+                <button type="button" class="btn-decision btn-use-yolo" id="btn-use-yolo" title="Áp dụng box và class dự đoán từ mô hình YOLO vào file JSON mới">
+                  <span class="btn-dot dot-green"></span>
+                  Dùng nhãn YOLO
+                </button>
+
+                <!-- 2. Xác nhận nhãn (Gộp giữ annotator & chỉnh sửa) -->
+                <button type="button" class="btn-decision btn-confirm-label" id="btn-confirm-label" title="Xác nhận lưu nhãn cuối cùng (nguyên bản hoặc đã chỉnh sửa) vào file JSON mới">
+                  <span class="btn-dot dot-blue"></span>
+                  Xác nhận nhãn
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Info Panel -->
+          <div class="info-column-card">
+            <div class="info-badges-row">
+              <span class="badge-error-type" id="detail-error-badge">Box lệch</span>
+              <span class="badge-priority-tag" id="detail-priority-badge">Ưu tiên cao</span>
+            </div>
+
+            <p class="info-description-text" id="detail-description">
+              Khung nhãn lệch khỏi xe.
+            </p>
+
+            <!-- Mini Overview Image Thumbnail -->
+            <div class="mini-thumbnail-box">
+              <img id="detail-mini-img" src="" alt="Overview preview">
+            </div>
+
+            <!-- Meta details breakdown -->
+            <div class="meta-details">
+              <div class="meta-row">
+                <span>Điểm bất thường:</span>
+                <strong id="meta-score">0.99</strong>
+              </div>
+              <div class="meta-row">
+                <span>Lớp ban đầu:</span>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <strong id="meta-orig-class">Car</strong>
+                  <button type="button" id="btn-edit-orig-class" class="btn-change-class" title="Đổi class cho bounding box">✏️ Đổi</button>
+                </div>
+              </div>
+              <div class="meta-row">
+                <span>Lớp tham chiếu:</span>
+                <strong id="meta-ref-class">Car</strong>
+              </div>
+              <div class="meta-row">
+                <span>Độ tin cậy YOLO:</span>
+                <strong id="meta-confidence" style="color: #0d9488; font-weight: 700;">—</strong>
+              </div>
+              <div class="meta-row">
+                <span>Trạng thái:</span>
+                <strong id="meta-status">Chờ duyệt</strong>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =========================================================
+           SCREEN 3: Reports & JSON Export (Báo cáo & Xuất file)
+           ========================================================= -->
+      <section id="view-reports" style="display: none;">
+        <div class="list-header-row" style="margin-bottom: 20px;">
+          <div>
+            <h1 class="page-title">Báo cáo & Xuất file JSON</h1>
+            <p style="color: #64748b; font-size: 13.5px; margin-top: 4px;">
+              Xuất kết quả kiểm tra và chỉnh sửa nhãn Annotator theo cấu trúc chuẩn file JSON tương tự <code>annotator.json</code>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Metric Stat Cards -->
+        <div class="report-stats-grid">
+          <!-- Card 1: Số file đã sửa / tổng số file -->
+          <div class="report-stat-card">
+            <div class="report-stat-header">
+              <span class="report-stat-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="16" y1="13" x2="8" y2="13"></line>
+                  <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg>
+                Số file đã sửa trên tổng số file
+              </span>
+              <span class="report-stat-badge teal" id="report-files-percent-badge">0%</span>
+            </div>
+            <div class="report-stat-value" id="report-files-ratio">
+              <span id="report-edited-files">0</span> / <span id="report-total-files">0</span> file
+            </div>
+            <div>
+              <div style="font-size: 12px; color: #64748b; display: flex; justify-content: space-between; margin-bottom: 2px;">
+                <span>Tiến độ chỉnh sửa</span>
+                <span>(Khung hình KITTI)</span>
+              </div>
+              <div class="report-progress-bar">
+                <div class="report-progress-fill" id="report-files-progress-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Số nhãn đã sửa / tổng số nhãn -->
+          <div class="report-stat-card">
+            <div class="report-stat-header">
+              <span class="report-stat-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="9" y1="9" x2="15" y2="15"></line>
+                  <line x1="15" y1="9" x2="9" y2="15"></line>
+                </svg>
+                Nhãn đã chỉnh sửa
+              </span>
+              <span class="report-stat-badge" style="background: #dcfce7; color: #15803d;">Chi tiết</span>
+            </div>
+            <div class="report-stat-value">
+              <span id="report-edited-labels" style="color: #0d9488;">0</span> / <span id="report-total-labels">0</span> nhãn
+            </div>
+            <div style="font-size: 12.5px; color: #64748b; line-height: 1.6;">
+              Dùng YOLO: <strong id="report-accepted-labels" style="color: #15803d;">0</strong> |
+              Giữ Annotator: <strong id="report-rejected-labels" style="color: #b91c1c;">0</strong> |
+              Chờ duyệt: <strong id="report-pending-labels" style="color: #d97706;">0</strong>
+            </div>
+          </div>
+
+          <!-- Card 3: Thời gian thực hiện -->
+          <div class="report-stat-card">
+            <div class="report-stat-header">
+              <span class="report-stat-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e11d48" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                Thời gian thực hiện
+              </span>
+              <span class="report-stat-badge" style="background: #fee2e2; color: #be123c;">Mới nhất</span>
+            </div>
+            <div class="report-stat-value" id="report-execution-time" style="font-size: 17px; line-height: 1.3;">
+              —
+            </div>
+            <div id="report-execution-time-detail" style="font-size: 12px; color: #64748b;">
+              Ngày, giờ, phút, năm, tháng tự động cập nhật khi xuất file
+            </div>
+          </div>
+        </div>
+
+        <!-- Download Action Card -->
+        <div class="report-actions-bar">
+          <div>
+            <div style="font-size: 15px; font-weight: 700; color: #0f172a;">Sẵn sàng xuất file JSON nhãn đối tượng</div>
+            <div style="font-size: 13px; color: #64748b; margin-top: 2px;">
+              File JSON bao gồm toàn bộ nhãn hợp lệ, thông số thời gian (ngày, giờ, phút, năm, tháng) và thông tin số file đã sửa.
+            </div>
+          </div>
+          <div style="display: flex; gap: 10px;">
+            <button class="btn-refresh-report" id="btn-refresh-report">🔄 Cập nhật số liệu</button>
+            <button class="btn-download-json" id="btn-download-json">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Tải xuống file JSON (annotator format)
+            </button>
+          </div>
+        </div>
+
+        <!-- Table of Edited Files -->
+        <div class="report-card-section">
+          <div class="report-card-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0d9488" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+            </svg>
+            Danh sách khung hình (files) và nhãn đã duyệt sửa
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th style="width: 50px;">STT</th>
+                  <th>Mã Frame</th>
+                  <th>Loại lỗi ban đầu</th>
+                  <th>Lớp (Class)</th>
+                  <th>Tọa độ Box mới [x1, y1, x2, y2]</th>
+                  <th>Trạng thái</th>
+                  <th style="width: 80px;">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="report-edited-table-body">
+                <!-- Dynamically rendered -->
+              </tbody>
+            </table>
+            <div id="report-edited-table-empty" style="padding: 24px; text-align: center; color: #94a3b8; font-size: 13.5px; display: none;">
+              Chưa có nhãn nào được chỉnh sửa hoặc tạo mới. Hãy vào tab <strong>"Xem & duyệt"</strong> để chỉnh sửa nhãn.
+            </div>
+          </div>
+        </div>
+
+        <!-- JSON Preview Section -->
+        <div class="report-card-section">
+          <div class="report-card-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            Xem trước cấu trúc file JSON xuất ra (Preview)
+          </div>
+          <pre class="report-json-preview" id="report-json-preview">Đang chuẩn bị dữ liệu...</pre>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Toast Notification Box -->
+  <div class="toast" id="toast">Thông báo</div>
+
+  <!-- =============================================================
+       YOLO Progress Modal (Vòng tròn tiến độ % ở giữa)
+       ============================================================= -->
+  <div class="yolo-progress-overlay" id="yolo-progress-overlay">
+    <div class="yolo-progress-card">
+      <div class="circle-progress-wrapper">
+        <svg class="circle-svg" width="148" height="148" viewBox="0 0 148 148">
+          <circle class="circle-bg" cx="74" cy="74" r="58" />
+          <circle id="circle-progress-bar" class="circle-bar" cx="74" cy="74" r="58" />
+        </svg>
+        <div class="circle-center-text">
+          <span id="circle-percent-val">0</span><span class="circle-percent-unit">%</span>
+        </div>
+      </div>
+      <div class="progress-title" id="progress-status-title">
+        <span class="progress-pulse-dot"></span>Đang khởi chạy mô hình YOLO...
+      </div>
+      <div class="progress-desc" id="progress-status-desc">
+        Hệ thống đang chuẩn bị nạp file và mô hình tham chiếu YOLOv8.
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================================
+       Class Selector Modal (Gán / Đổi lớp cho Box)
+       ============================================================= -->
+  <div class="class-modal-overlay" id="class-select-modal" style="display: none;">
+    <div class="class-modal-card">
+      <div class="class-modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 22px;">🏷️</span>
+          <div>
+            <h3 id="class-modal-title" style="margin: 0; font-size: 16.5px; font-weight: 700; color: #0f172a;">Chọn lớp (Class) cho Bounding Box</h3>
+            <p style="margin: 2px 0 0; font-size: 12.5px; color: #64748b;">Nhập số (0-6) hoặc gõ tên class từ <code>configs/kitti_class_names.yaml</code></p>
+          </div>
+        </div>
+        <button type="button" class="class-modal-close" id="btn-class-modal-close" title="Đóng modal">&times;</button>
+      </div>
+
+      <div class="class-modal-body">
+        <!-- Input & Search Filter -->
+        <div class="class-input-wrapper">
+          <svg class="class-input-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="class-search-input" class="class-search-input" placeholder="Gõ số (0, 1, 2...) hoặc tên (Car, Pedestrian...)" autocomplete="off">
+          <button type="button" id="btn-clear-class-search" class="class-clear-btn" style="display: none;" title="Xóa tìm kiếm">&times;</button>
+        </div>
+
+        <!-- Quick Select Chips (Mã & Tên KITTI) -->
+        <div class="class-section-label">Lựa chọn nhanh (7 lớp KITTI):</div>
+        <div class="class-chips-grid" id="class-quick-chips">
+          <!-- Filled dynamically by JavaScript -->
+        </div>
+
+        <!-- Suggestions Dropdown / List -->
+        <div class="class-section-label" style="margin-top: 14px;">Danh sách gợi ý khớp:</div>
+        <div class="class-suggestions-list" id="class-suggestions-list">
+          <!-- Dynamically populated -->
+        </div>
+
+        <!-- Currently selected badge -->
+        <div class="class-selected-preview" id="class-selected-preview">
+          <span>Lớp đã chọn:</span>
+          <span class="class-preview-badge" id="class-preview-badge">— Chưa chọn —</span>
+        </div>
+      </div>
+
+      <div class="class-modal-footer">
+        <button type="button" class="btn-modal-cancel" id="btn-class-modal-cancel">✕ Hủy bỏ</button>
+        <button type="button" class="btn-modal-confirm" id="btn-class-modal-confirm" disabled>✓ Xác nhận gán class</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =============================================================
+       Frontend Modular Scripts (src/backend/01..08)
+       ============================================================= -->
+  <script src="/backend/01-state.js"></script>
+  <script src="/backend/02-api.js"></script>
+  <script src="/backend/03-class-modal.js"></script>
+  <script src="/backend/04-upload.js"></script>
+  <script src="/backend/05-views.js"></script>
+  <script src="/backend/06-canvas.js"></script>
+  <script src="/backend/08-report.js"></script>
+  <script src="/backend/07-main.js"></script>
+</body>
+</html>
