@@ -158,7 +158,7 @@ class StatsResponse(BaseModel):
 _yolo_runner_instance: Any = None
 
 
-def get_yolo_runner(confidence: float = 0.25, nms_iou: float = 0.7, image_size: int = 640) -> Any:
+def get_yolo_runner(confidence: float = 0.25, nms_iou: float = 0.7, image_size: int = 480) -> Any:
     """Singleton getter for YOLOReferenceRunner to avoid reloading weights repeatedly."""
     global _yolo_runner_instance
     if _yolo_runner_instance is not None:
@@ -195,7 +195,7 @@ def get_yolo_runner(confidence: float = 0.25, nms_iou: float = 0.7, image_size: 
 
 def run_yolo_on_annotations(
     raw_data: Any,
-    max_frames: int = 30,
+    max_frames: int = 10,
     confidence: float = 0.25,
     iou_threshold: float = 0.3,
 ) -> List[Finding]:
@@ -258,17 +258,20 @@ def run_yolo_on_annotations(
     ordered_fids = list(dict.fromkeys(priority_frames + all_fids))
     target_frames = ordered_fids[:max_frames]
 
+    print(f"[*] Bắt đầu chạy mô hình YOLO trên {len(target_frames)} frames...", flush=True)
     logger.info("Bắt đầu chạy mô hình YOLO trên %d frames...", len(target_frames))
     runner = get_yolo_runner(confidence=confidence)
     all_matched_objects: List[dict] = []
 
-    for fid in target_frames:
+    for idx, fid in enumerate(target_frames):
         orig_objs = labels_by_frame[fid]
         img_path = find_local_image_for_frame(fid)
         if not img_path or not img_path.exists():
+            print(f"[WARN] Frame {fid}: không tìm thấy file ảnh để chạy YOLO.", flush=True)
             logger.warning("Frame %s: không tìm thấy file ảnh để chạy YOLO.", fid)
             continue
 
+        print(f"[*] Đang chạy YOLO frame {idx + 1}/{len(target_frames)} ({fid})...", flush=True)
         ref_objs = runner.predict(img_path)
         matched = associate_objects(
             orig_objs,
@@ -374,7 +377,7 @@ class FindingsStore:
                     raise FileNotFoundError(err_msg)
 
                 try:
-                    parsed_findings = run_yolo_on_annotations(raw_data, max_frames=30)
+                    parsed_findings = run_yolo_on_annotations(raw_data, max_frames=10)
                 except Exception as e:
                     import traceback
                     tb_str = traceback.format_exc()
@@ -395,7 +398,7 @@ class FindingsStore:
                     parsed_findings.append(Finding.model_validate(item_dict))
             else:
                 try:
-                    parsed_findings = run_yolo_on_annotations(raw_data, max_frames=30)
+                    parsed_findings = run_yolo_on_annotations(raw_data, max_frames=10)
                 except Exception as e:
                     import traceback
                     tb_str = traceback.format_exc()

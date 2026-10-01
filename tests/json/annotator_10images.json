@@ -1,0 +1,519 @@
+{
+  "dataset": "KITTI_2D",
+  "split": "train",
+  "total_labels": 34,
+  "total_frames": 10,
+  "injected_frames_count": 0,
+  "labels": [
+    {
+      "frame_id": "000000",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Pedestrian",
+        "class_id": 3,
+        "bbox": [
+          712,
+          143,
+          811,
+          308
+        ]
+      }
+    },
+    {
+      "frame_id": "000003",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          614,
+          182,
+          728,
+          285
+        ]
+      }
+    },
+    {
+      "frame_id": "000007",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          564,
+          174,
+          617,
+          225
+        ]
+      }
+    },
+    {
+      "frame_id": "000007",
+      "object_id": "obj_1",
+      "box": {
+        "object_id": "obj_1",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          490,
+          185,
+          522,
+          208
+        ]
+      }
+    },
+    {
+      "frame_id": "000007",
+      "object_id": "obj_2",
+      "box": {
+        "object_id": "obj_2",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          542,
+          175,
+          565,
+          194
+        ]
+      }
+    },
+    {
+      "frame_id": "000007",
+      "object_id": "obj_3",
+      "box": {
+        "object_id": "obj_3",
+        "class": "Cyclist",
+        "class_id": 5,
+        "bbox": [
+          330,
+          176,
+          356,
+          214
+        ]
+      }
+    },
+    {
+      "frame_id": "000009",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          602,
+          177,
+          659,
+          230
+        ]
+      }
+    },
+    {
+      "frame_id": "000009",
+      "object_id": "obj_1",
+      "box": {
+        "object_id": "obj_1",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          600,
+          177,
+          625,
+          193
+        ]
+      }
+    },
+    {
+      "frame_id": "000009",
+      "object_id": "obj_2",
+      "box": {
+        "object_id": "obj_2",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          575,
+          179,
+          598,
+          194
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          1013,
+          182,
+          1241,
+          374
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_1",
+      "box": {
+        "object_id": "obj_1",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          354,
+          185,
+          550,
+          295
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_2",
+      "box": {
+        "object_id": "obj_2",
+        "class": "Pedestrian",
+        "class_id": 3,
+        "bbox": [
+          859,
+          159,
+          880,
+          222
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_3",
+      "box": {
+        "object_id": "obj_3",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          819,
+          178,
+          927,
+          252
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_4",
+      "box": {
+        "object_id": "obj_4",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          800,
+          178,
+          879,
+          231
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_5",
+      "box": {
+        "object_id": "obj_5",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          558,
+          179,
+          636,
+          231
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_6",
+      "box": {
+        "object_id": "obj_6",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          598,
+          179,
+          653,
+          218
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_7",
+      "box": {
+        "object_id": "obj_7",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          785,
+          177,
+          840,
+          220
+        ]
+      }
+    },
+    {
+      "frame_id": "000010",
+      "object_id": "obj_8",
+      "box": {
+        "object_id": "obj_8",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          664,
+          175,
+          707,
+          205
+        ]
+      }
+    },
+    {
+      "frame_id": "000011",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Pedestrian",
+        "class_id": 3,
+        "bbox": [
+          883,
+          144,
+          938,
+          259
+        ]
+      }
+    },
+    {
+      "frame_id": "000011",
+      "object_id": "obj_1",
+      "box": {
+        "object_id": "obj_1",
+        "class": "Pedestrian",
+        "class_id": 3,
+        "bbox": [
+          873,
+          152,
+          934,
+          256
+        ]
+      }
+    },
+    {
+      "frame_id": "000011",
+      "object_id": "obj_2",
+      "box": {
+        "object_id": "obj_2",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          443,
+          171,
+          505,
+          226
+        ]
+      }
+    },
+    {
+      "frame_id": "000011",
+      "object_id": "obj_3",
+      "box": {
+        "object_id": "obj_3",
+        "class": "Pedestrian",
+        "class_id": 3,
+        "bbox": [
+          649,
+          168,
+          665,
+          207
+        ]
+      }
+    },
+    {
+      "frame_id": "000011",
+      "object_id": "obj_4",
+      "box": {
+        "object_id": "obj_4",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          0,
+          217,
+          86,
+          374
+        ]
+      }
+    },
+    {
+      "frame_id": "000011",
+      "object_id": "obj_5",
+      "box": {
+        "object_id": "obj_5",
+        "class": "Pedestrian",
+        "class_id": 3,
+        "bbox": [
+          240,
+          190,
+          268,
+          262
+        ]
+      }
+    },
+    {
+      "frame_id": "000012",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          662,
+          186,
+          690,
+          205
+        ]
+      }
+    },
+    {
+      "frame_id": "000012",
+      "object_id": "obj_1",
+      "box": {
+        "object_id": "obj_1",
+        "class": "Van",
+        "class_id": 1,
+        "bbox": [
+          448,
+          177,
+          482,
+          207
+        ]
+      }
+    },
+    {
+      "frame_id": "000013",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          456,
+          183,
+          534,
+          242
+        ]
+      }
+    },
+    {
+      "frame_id": "000014",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Van",
+        "class_id": 1,
+        "bbox": [
+          627,
+          176,
+          655,
+          194
+        ]
+      }
+    },
+    {
+      "frame_id": "000016",
+      "object_id": "obj_0",
+      "box": {
+        "object_id": "obj_0",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          661,
+          174,
+          695,
+          198
+        ]
+      }
+    },
+    {
+      "frame_id": "000016",
+      "object_id": "obj_1",
+      "box": {
+        "object_id": "obj_1",
+        "class": "Truck",
+        "class_id": 2,
+        "bbox": [
+          124,
+          91,
+          474,
+          254
+        ]
+      }
+    },
+    {
+      "frame_id": "000016",
+      "object_id": "obj_2",
+      "box": {
+        "object_id": "obj_2",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          684,
+          172,
+          734,
+          206
+        ]
+      }
+    },
+    {
+      "frame_id": "000016",
+      "object_id": "obj_3",
+      "box": {
+        "object_id": "obj_3",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          0,
+          194,
+          386,
+          374
+        ]
+      }
+    },
+    {
+      "frame_id": "000016",
+      "object_id": "obj_4",
+      "box": {
+        "object_id": "obj_4",
+        "class": "Car",
+        "class_id": 0,
+        "bbox": [
+          494,
+          182,
+          528,
+          205
+        ]
+      }
+    },
+    {
+      "frame_id": "000016",
+      "object_id": "obj_5",
+      "box": {
+        "object_id": "obj_5",
+        "class": "Tram",
+        "class_id": 6,
+        "bbox": [
+          587,
+          158,
+          649,
+          189
+        ]
+      }
+    }
+  ]
+}

@@ -174,7 +174,17 @@ def prune_dataset_if_needed(kitti_dir: Path, max_images: int = 30) -> None:
         return
 
     print(f"[*] Áp dụng MAX_IMAGES={max_images}. Giữ lại {max_images} ảnh và dọn dẹp bớt các ảnh thừa...")
-    selected_images = set(all_images[:max_images])
+    train_dir = kitti_dir / "train" / "images"
+    val_dir = kitti_dir / "val" / "images"
+
+    train_imgs = sorted([p for p in train_dir.glob("*.*") if p.suffix.lower() in image_exts]) if train_dir.exists() else []
+    val_imgs = sorted([p for p in val_dir.glob("*.*") if p.suffix.lower() in image_exts]) if val_dir.exists() else []
+
+    # Giữ đúng các ảnh train đầu tiên khớp với annotator_10images.json
+    selected_images = set(train_imgs[:max_images])
+    if val_imgs:
+        selected_images.update(val_imgs[:max(2, max_images // 3)])
+
     selected_stems = {p.stem for p in selected_images}
     selected_stems.update({p.stem.split("_")[0] for p in selected_images})
 
