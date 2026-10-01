@@ -14,11 +14,13 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Cài đặt thư viện đồ họa hệ thống cho OpenCV / YOLO
+# Cài đặt thư viện đồ họa hệ thống cho OpenCV / YOLO và công cụ giải nén RAR/ZIP
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 \
     libglib2.0-0 \
     curl \
+    unar \
+    p7zip-full \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy virtual environment từ builder sang production

@@ -3,15 +3,17 @@
 scripts/download_gdrive.py
 
 Script tự động tải model weights và dataset từ Google Drive khi khởi động container trên Render.
-Hỗ trợ các biến môi trường:
+Hỗ trợ cả file .zip và .rar (RAR4/RAR5):
 - GDRIVE_WEIGHTS_URL : Link Google Drive của file trọng số YOLO (ví dụ kitti-yolov8m.pt)
-- GDRIVE_DATA_URL    : Link Google Drive của file zip dataset
+- GDRIVE_DATA_URL    : Link Google Drive của file nén dataset (.zip hoặc .rar)
 - MAX_IMAGES         : Giới hạn số lượng ảnh tối đa được giải nén (mặc định 30; đặt 0 để lấy hết)
 """
 
 import os
 import sys
 import zipfile
+import shutil
+import subprocess
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -64,86 +66,161 @@ def download_from_gdrive(url_or_id: str, output_path: Path) -> bool:
         return False
 
 
-def extract_dataset_zip(zip_path: Path, dest_dir: Path, max_images: int = 30) -> None:
+def is_zip_file(file_path: Path) -> bool:
+    """Kiểm tra magic header của file ZIP (PK..)."""
+    try:
+        with open(file_path, "rb") as f:
+            return f.read(4) == b"PK\x03\x04"
+    except Exception:
+        return False
+
+
+def extract_with_unar(archive_path: Path, output_dir: Path) -> bool:
+    """Giải nén các định dạng RAR, 7Z, TAR bằng unar hoặc 7zz/7z."""
+    tool = None
+    for candidate in ["unar", "7zz", "7z", "unrar"]:
+        if shutil.which(candidate):
+            tool = candidate
+            break
+
+    if not tool:
+        print("[ERROR] Không tìm thấy công cụ giải nén RAR (unar / 7zz / 7z / unrar) trên hệ thống!", file=sys.stderr)
+        return False
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if tool == "unar":
+        cmd = ["unar", "-f", "-o", str(output_dir), str(archive_path)]
+    elif tool in ("7zz", "7z"):
+        cmd = [tool, "x", f"-o{output_dir}", "-y", str(archive_path)]
+    elif tool == "unrar":
+        cmd = ["unrar", "x", "-o+", str(archive_path), str(output_dir)]
+
+    print(f"[*] Đang giải nén tập tin bằng {tool}...")
+    try:
+        subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=True)
+        return True
+    except subprocess.CalledProcessError as e:
+        print(f"[ERROR] Lỗi khi giải nén bằng {tool}: {e.stderr}", file=sys.stderr)
+        return False
+
+
+def extract_dataset_archive(archive_path: Path, dest_dir: Path, max_images: int = 30) -> None:
     """
-    Giải nén file zip dataset với giới hạn số lượng ảnh (MAX_IMAGES).
-    Chỉ giải nén MAX_IMAGES ảnh đầu tiên và các file nhãn (.txt) tương ứng của các ảnh đó.
-    Tất cả các ảnh thừa còn lại trong file zip sẽ bị bỏ qua để tiết kiệm dung lượng đĩa.
+    Hỗ trợ giải nén cả file .ZIP và .RAR.
+    Sau khi giải nén, chỉ giữ lại đúng MAX_IMAGES ảnh và các nhãn liên quan,
+    tự động cấu trúc chuẩn vào data/kitti_clean_split/{train,val}/{images,labels},
+    sau đó dọn dẹp toàn bộ dữ liệu thừa để tiết kiệm bộ nhớ đĩa Render.
     """
-    print(f"[*] Đang kiểm tra file nén: {zip_path.name}...")
-    if not zipfile.is_zipfile(zip_path):
-        print(f"[ERROR] File {zip_path} không phải là file ZIP hợp lệ!", file=sys.stderr)
+    print(f"[*] Bắt đầu kiểm tra và giải nén tập tin: {archive_path.name}...")
+    temp_extract_dir = Path("/tmp/raw_extracted")
+    if temp_extract_dir.exists():
+        shutil.rmtree(temp_extract_dir, ignore_errors=True)
+    temp_extract_dir.mkdir(parents=True, exist_ok=True)
+
+    extracted = False
+    if is_zip_file(archive_path) or zipfile.is_zipfile(archive_path):
+        print("[*] Nhận diện định dạng: ZIP")
+        try:
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                zf.extractall(temp_extract_dir)
+            extracted = True
+        except Exception as e:
+            print(f"[WARN] Không thể giải nén bằng zipfile ({e}), chuyển sang dùng unar/7z...", file=sys.stderr)
+            extracted = extract_with_unar(archive_path, temp_extract_dir)
+    else:
+        print("[*] Nhận diện định dạng: RAR (hoặc định dạng nén tương thích unar)")
+        extracted = extract_with_unar(archive_path, temp_extract_dir)
+
+    if not extracted:
+        print(f"[ERROR] Không thể giải nén file {archive_path}!", file=sys.stderr)
         return
 
-    dest_dir.mkdir(parents=True, exist_ok=True)
+    # Quét toàn bộ ảnh có trong thư mục vừa giải nén
+    image_exts = {".png", ".jpg", ".jpeg"}
+    all_images = [
+        p for p in temp_extract_dir.rglob("*.*")
+        if p.suffix.lower() in image_exts and not p.name.startswith(".") and "__MACOSX" not in p.parts
+    ]
+    all_images.sort(key=lambda p: p.name)
 
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        all_members = zf.infolist()
-        file_members = [
-            m for m in all_members if not m.is_dir() and not m.filename.startswith("__MACOSX")
-        ]
+    total_images = len(all_images)
+    print(f"[*] Tổng số ảnh tìm thấy trong file nén: {total_images}")
 
-        image_exts = {".png", ".jpg", ".jpeg"}
-        image_members = [
-            m for m in file_members if Path(m.filename).suffix.lower() in image_exts
-        ]
-        image_members.sort(key=lambda m: m.filename)
+    if max_images > 0 and total_images > max_images:
+        selected_images = all_images[:max_images]
+        print(f"[*] Áp dụng giới hạn MAX_IMAGES={max_images}. Chỉ giữ lại {len(selected_images)}/{total_images} ảnh.")
+    else:
+        selected_images = all_images
+        print(f"[*] Lấy toàn bộ {len(selected_images)} ảnh.")
 
-        total_images = len(image_members)
-        print(f"[*] Tổng số ảnh có trong file zip: {total_images}")
+    # Tạo trước cấu trúc chuẩn cho kitti_clean_split
+    train_img_dir = dest_dir / "train" / "images"
+    train_lbl_dir = dest_dir / "train" / "labels"
+    val_img_dir = dest_dir / "val" / "images"
+    val_lbl_dir = dest_dir / "val" / "labels"
 
-        if max_images > 0 and total_images > max_images:
-            selected_images = image_members[:max_images]
-            print(f"[*] Áp dụng giới hạn MAX_IMAGES={max_images}. Chỉ trích xuất {len(selected_images)}/{total_images} ảnh.")
+    for d in (train_img_dir, train_lbl_dir, val_img_dir, val_lbl_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    # Lập chỉ mục file nhãn .txt
+    all_labels = {
+        p.stem: p for p in temp_extract_dir.rglob("*.txt")
+        if not p.name.startswith(".") and "__MACOSX" not in p.parts
+    }
+    clean_labels = {
+        p.stem.split("_")[0]: p for p in temp_extract_dir.rglob("*.txt")
+        if not p.name.startswith(".") and "__MACOSX" not in p.parts
+    }
+
+    copied_images = 0
+    copied_labels = 0
+
+    for idx, img_path in enumerate(selected_images):
+        parts_lower = [part.lower() for part in img_path.parts]
+        if "val" in parts_lower or "valid" in parts_lower:
+            target_img_dir = val_img_dir
+            target_lbl_dir = val_lbl_dir
+        elif "train" in parts_lower:
+            target_img_dir = train_img_dir
+            target_lbl_dir = train_lbl_dir
         else:
-            selected_images = image_members
-            print(f"[*] Giải nén toàn bộ {len(selected_images)} ảnh.")
+            if idx % 5 == 0 and len(selected_images) > 4:
+                target_img_dir = val_img_dir
+                target_lbl_dir = val_lbl_dir
+            else:
+                target_img_dir = train_img_dir
+                target_lbl_dir = train_lbl_dir
 
-        # Lấy stems của các ảnh được chọn để lấy đúng nhãn tương ứng
-        selected_stems = set()
-        for m in selected_images:
-            stem = Path(m.filename).stem
-            selected_stems.add(stem)
-            clean_stem = stem.split("_")[0]
-            selected_stems.add(clean_stem)
+        dest_img = target_img_dir / img_path.name
+        shutil.copy2(img_path, dest_img)
+        copied_images += 1
 
-        # Chọn lọc các file cần giải nén
-        files_to_extract = set(selected_images)
-        for m in file_members:
-            p = Path(m.filename)
-            ext = p.suffix.lower()
-            if ext == ".txt":
-                clean_lbl = p.stem.split("_")[0]
-                if p.stem in selected_stems or clean_lbl in selected_stems or p.stem in ("classes", "_classes", "labels"):
-                    files_to_extract.add(m)
-            elif ext in {".yaml", ".yml", ".json"}:
-                files_to_extract.add(m)
+        stem = img_path.stem
+        clean_stem = stem.split("_")[0]
+        lbl_source = all_labels.get(stem) or clean_labels.get(clean_stem)
+        if lbl_source and lbl_source.exists():
+            dest_lbl = target_lbl_dir / f"{stem}.txt"
+            shutil.copy2(lbl_source, dest_lbl)
+            copied_labels += 1
 
-        # Tự động xác định thư mục đích phù hợp theo cấu trúc nén:
-        # 1. Nếu nén cả thư mục data/ -> extract_root là BASE_DIR
-        # 2. Nếu nén thư mục kitti_clean_split/ -> extract_root là data/
-        # 3. Nếu nén bên trong (chỉ có train/, val/...) -> extract_root là data/kitti_clean_split/
-        if any(m.filename.startswith("data/") for m in files_to_extract):
-            extract_root = BASE_DIR
-        elif any(m.filename.startswith("kitti_clean_split/") for m in files_to_extract):
-            extract_root = BASE_DIR / "data"
-        else:
-            extract_root = dest_dir
+    # Copy các file cấu hình yaml/json nếu có
+    for cfg in temp_extract_dir.rglob("*.*"):
+        if cfg.suffix.lower() in {".yaml", ".yml", ".json"} and not cfg.name.startswith("."):
+            try:
+                shutil.copy2(cfg, dest_dir / cfg.name)
+            except Exception:
+                pass
 
-        extracted_count = 0
-        for m in files_to_extract:
-            zf.extract(m, path=extract_root)
-            extracted_count += 1
+    print(f"[OK] Đã hoàn tất đưa {copied_images} ảnh và {copied_labels} nhãn vào {dest_dir}.")
 
-        print(f"[OK] Đã giải nén {len(selected_images)} ảnh và các file nhãn liên quan (tổng cộng {extracted_count} files) vào {extract_root}.")
-
-    # Xóa file zip tạm để dọn dẹp dung lượng đĩa của Render
+    # Xóa toàn bộ thư mục tạm và file nén để tiết kiệm đĩa cứng Render
+    shutil.rmtree(temp_extract_dir, ignore_errors=True)
     try:
-        if zip_path.exists():
-            zip_path.unlink()
-            print("[*] Đã xóa file zip tạm thời để tiết kiệm bộ nhớ đĩa Render.")
+        if archive_path.exists():
+            archive_path.unlink()
+            print("[*] Đã xóa file nén tạm thời để tiết kiệm bộ nhớ đĩa Render.")
     except Exception as e:
-        print(f"[WARN] Không thể xóa file zip tạm: {e}", file=sys.stderr)
+        print(f"[WARN] Không thể xóa file nén tạm: {e}", file=sys.stderr)
 
 
 def main():
@@ -180,11 +257,11 @@ def main():
         if len(existing_images) >= max_images and max_images > 0:
             print(f"[INFO] Thư mục dataset đã có sẵn {len(existing_images)} ảnh (>= {max_images}), bỏ qua tải lại.")
         else:
-            temp_zip = Path("/tmp/kitti_dataset.zip")
-            print(f"[INFO] Đang tải Dataset zip từ Google Drive (giới hạn MAX_IMAGES={max_images})...")
-            success = download_from_gdrive(data_url, temp_zip)
+            temp_archive = Path("/tmp/kitti_dataset.archive")
+            print(f"[INFO] Bắt đầu tải Dataset từ Google Drive (giới hạn MAX_IMAGES={max_images})...")
+            success = download_from_gdrive(data_url, temp_archive)
             if success:
-                extract_dataset_zip(temp_zip, kitti_dir, max_images=max_images)
+                extract_dataset_archive(temp_archive, kitti_dir, max_images=max_images)
     else:
         print("[INFO] Biến GDRIVE_DATA_URL không được cung cấp. Bỏ qua tải dataset.")
 
